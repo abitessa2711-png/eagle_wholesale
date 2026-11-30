@@ -1,5 +1,5 @@
 import React from 'react'
-import { LayoutDashboard, Warehouse, PlusCircle, ShoppingBag, History, RefreshCw, Wrench, X } from 'lucide-react'
+import { LayoutDashboard, Warehouse, PlusCircle, ShoppingBag, History, X } from 'lucide-react'
 import EagleLogo from './EagleLogo'
 
 const Sidebar = ({ activeTab, setActiveTab, role = 'admin', isOpen = false, onClose }) => {
@@ -7,10 +7,8 @@ const Sidebar = ({ activeTab, setActiveTab, role = 'admin', isOpen = false, onCl
     { id: 'dashboard',   label: 'முகப்பு',           sub: 'Dashboard',    icon: LayoutDashboard },
     { id: 'stock',       label: 'இருப்பு',           sub: 'Stock List',   icon: Warehouse },
     { id: 'add',         label: 'சேர்க்கை',         sub: 'Add Stock',    icon: PlusCircle },
-    { id: 'sell',        label: 'விற்பனை / பில்',    sub: 'Sell & Bill',  icon: ShoppingBag },
+    { id: 'sell',        label: 'விற்பனை / எஸ்டிமேட்', sub: 'Sell & Estimate', icon: ShoppingBag },
     { id: 'sold',        label: 'விற்பனை வரலாறு', sub: 'Sold Items',  icon: History },
-    { id: 'old_buyback', label: 'பழைய நகை கொள்முதல்', sub: 'Old Item Buyback', icon: RefreshCw },
-    { id: 'reports',     label: 'சேவை பதிவேடு',     sub: 'Service Log',  icon: Wrench },
   ]
 
   return (

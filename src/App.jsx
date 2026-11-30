@@ -8,8 +8,6 @@ import SellDashboard  from './components/SellDashboard'
 import Dashboard      from './components/Dashboard'
 import SoldItems      from './components/SoldItems'
 import StockDashboard from './components/StockDashboard'
-import OldBuyback     from './components/OldBuyback'
-import ServiceLog     from './components/ServiceLog'
 import { fetchSupabaseData, insertSupabaseRecord, updateSupabaseRecord, deleteSupabaseRecord } from './supabaseClient'
 
 export default function App() {
@@ -38,32 +36,12 @@ export default function App() {
     }
   })
 
-  const [buybacks, setBuybacks]   = useState(() => {
-    try {
-      const saved = localStorage.getItem('eagle_wholesale_production_v2_buybacks')
-      return saved ? JSON.parse(saved) : []
-    } catch {
-      return []
-    }
-  })
-
-  const [serviceEntries, setServiceEntries] = useState(() => {
-    try {
-      const saved = localStorage.getItem('eagle_wholesale_production_v2_services')
-      return saved ? JSON.parse(saved) : []
-    } catch {
-      return []
-    }
-  })
-
   // ── 100% Real-Time Cloud Synchronization (Phone & Laptop Multi-Device Sync) ──
   const syncFromCloud = useCallback(async () => {
     try {
-      const [dbProducts, dbSales, dbBuybacks, dbServices] = await Promise.all([
+      const [dbProducts, dbSales] = await Promise.all([
         fetchSupabaseData('products'),
-        fetchSupabaseData('sales'),
-        fetchSupabaseData('buybacks'),
-        fetchSupabaseData('services')
+        fetchSupabaseData('sales')
       ])
 
       if (Array.isArray(dbProducts)) {
@@ -73,14 +51,6 @@ export default function App() {
       if (Array.isArray(dbSales)) {
         setSoldItems(dbSales)
         localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(dbSales))
-      }
-      if (Array.isArray(dbBuybacks)) {
-        setBuybacks(dbBuybacks)
-        localStorage.setItem('eagle_wholesale_production_v2_buybacks', JSON.stringify(dbBuybacks))
-      }
-      if (Array.isArray(dbServices)) {
-        setServiceEntries(dbServices)
-        localStorage.setItem('eagle_wholesale_production_v2_services', JSON.stringify(dbServices))
       }
     } catch (err) {
       console.warn('Realtime sync exception:', err)
@@ -242,61 +212,13 @@ export default function App() {
     await deleteSupabaseRecord('products', id)
   }
 
-  // ── Buyback Add / Delete ───────────────────────────────────────────────────
-  const addBuyback = async (buybackData) => {
-    const newBuyback = {
-      id: String(Date.now()),
-      date: buybackData.date,
-      itemName: buybackData.itemName,
-      weight: parseFloat(buybackData.weight || 0),
-      amount: parseFloat(buybackData.amount || 0),
-      detail: (buybackData.customerName ? `${buybackData.customerName} ` : '') + (buybackData.mobile ? `(${buybackData.mobile}) ` : '') + (buybackData.detail || '')
-    }
-    const updated = [newBuyback, ...buybacks]
-    setBuybacks(updated)
-    localStorage.setItem('eagle_wholesale_production_v2_buybacks', JSON.stringify(updated))
-    await insertSupabaseRecord('buybacks', newBuyback)
-  }
-
-  const deleteBuyback = async (id) => {
-    const updated = buybacks.filter(b => String(b.id) !== String(id))
-    setBuybacks(updated)
-    localStorage.setItem('eagle_wholesale_production_v2_buybacks', JSON.stringify(updated))
-    await deleteSupabaseRecord('buybacks', id)
-  }
-
-  // ── Service Add / Delete ───────────────────────────────────────────────────
-  const addService = async (serviceData) => {
-    const newEntry = {
-      id: String(Date.now()),
-      date: serviceData.date,
-      itemName: serviceData.itemName,
-      serviceType: serviceData.serviceType,
-      weight: parseFloat(serviceData.weight || 0),
-      amount: parseFloat(serviceData.amount || 0),
-      notes: (serviceData.customerName ? `வாடிக்கையாளர்: ${serviceData.customerName} ` : '') + (serviceData.mobile ? `(${serviceData.mobile}) ` : '') + (serviceData.notes || ''),
-      status: serviceData.status || 'Completed'
-    }
-    const updated = [newEntry, ...serviceEntries]
-    setServiceEntries(updated)
-    localStorage.setItem('eagle_wholesale_production_v2_services', JSON.stringify(updated))
-    await insertSupabaseRecord('services', newEntry)
-  }
-
-  const deleteService = async (id) => {
-    const updated = serviceEntries.filter(s => String(s.id) !== String(id))
-    setServiceEntries(updated)
-    localStorage.setItem('eagle_wholesale_production_v2_services', JSON.stringify(updated))
-    await deleteSupabaseRecord('services', id)
-  }
-
   // ── Sale Delete (with Automatic Stock Restoration to Inventory) ────────────
   const deleteSale = async (id) => {
     const sale = soldItems.find(s => String(s.id) === String(id))
     
     if (sale) {
       const restoreQty = parseInt(sale.quantity || 1)
-      const restoreWeight = parseFloat(sale.weight || 0)
+      const restoreWeight = parseFloat(sale.weight || sale.gWt || 0)
 
       // Fetch fresh database stock to avoid any stale data
       const freshDb = await fetchSupabaseData('products')
@@ -352,8 +274,18 @@ export default function App() {
     await deleteSupabaseRecord('sales', id)
   }
 
-  // ── Sale Processing ────────────────────────────────────────────────────────
-  const processSale = async (customerName, mobile, cartItems, goldRate = '', silverRate = '', oldSilverAmount = '', oldSilverWeight = '', oldGoldAmount = '', oldGoldWeight = '') => {
+  // ── Professional Wholesale Estimate Sale Processing ────────────────────────
+  const processSale = async (salePayload) => {
+    // Support both new object payload and legacy argument shapes
+    const isObject = typeof salePayload === 'object' && salePayload !== null && !Array.isArray(salePayload)
+    const customerName = isObject ? (salePayload.customerName || 'வாடிக்கையாளர்') : arguments[0]
+    const mobile       = isObject ? (salePayload.mobile || '') : arguments[1]
+    const cartItems    = isObject ? (salePayload.cartItems || []) : arguments[2]
+    const kachaItems   = isObject ? (salePayload.kachaItems || []) : []
+    const silverRate   = isObject ? (salePayload.silverRate || '') : arguments[4]
+    const goldRate     = isObject ? (salePayload.goldRate || '') : arguments[3]
+    const settlement   = isObject ? (salePayload.settlement || {}) : {}
+
     const billNo = String(Math.floor(100 + Math.random() * 900))
     const billId = `ESW-${billNo}`
     const date = new Date().toISOString()
@@ -362,47 +294,56 @@ export default function App() {
     const newSales = []
 
     for (const item of cartItems) {
-      const pIdx = updatedProducts.findIndex(p => String(p.id) === String(item.productId))
-      if (pIdx !== -1) {
-        const prod = updatedProducts[pIdx]
-        const soldQty = item.quantity
-        const soldWeight = item.totalWeight || 0
-        
-        const currentTotalWeight = prod.weight || 0
-        const newTotalWeight = Math.max(0, currentTotalWeight - soldWeight)
-        
-        // For Kodi (கொடி): 1 Piece roll stays 1 Piece as long as weight > 0 (e.g. 500g -> sold 300g -> 200g left = 1 pc). Only becomes 0 when total weight is 0!
-        let newQty
-        if (prod.category === 'கொடி') {
-          newQty = newTotalWeight > 0.001 ? 1 : 0
-        } else {
-          newQty = Math.max(0, prod.quantity - soldQty)
-        }
-        
-        updatedProducts[pIdx] = {
-          ...prod,
-          quantity: newQty,
-          weight: newTotalWeight
-        }
+      if (item.productId) {
+        const pIdx = updatedProducts.findIndex(p => String(p.id) === String(item.productId))
+        if (pIdx !== -1) {
+          const prod = updatedProducts[pIdx]
+          const soldQty = item.quantity || 1
+          const soldWeight = item.gWt || item.totalWeight || 0
+          
+          const currentTotalWeight = prod.weight || 0
+          const newTotalWeight = Math.max(0, currentTotalWeight - soldWeight)
+          
+          let newQty
+          if (prod.category === 'கொடி') {
+            newQty = newTotalWeight > 0.001 ? 1 : 0
+          } else {
+            newQty = Math.max(0, prod.quantity - soldQty)
+          }
+          
+          updatedProducts[pIdx] = {
+            ...prod,
+            quantity: newQty,
+            weight: newTotalWeight
+          }
 
-        // Update in Supabase
-        await updateSupabaseRecord('products', prod.id, { quantity: newQty, weight: newTotalWeight })
+          // Update in Supabase
+          await updateSupabaseRecord('products', prod.id, { quantity: newQty, weight: newTotalWeight })
+        }
       }
 
       const saleRecord = {
         id: String(Date.now() + Math.random()),
         billNo,
         billId,
-        customerName: customerName || 'மாரி',
+        customerName: customerName || 'வாடிக்கையாளர்',
         mobile: mobile || '',
-        category: item.category,
+        category: item.category || '',
         subcategory: item.subcategory || '',
-        variant: item.variant,
-        weight: item.totalWeight,
-        quantity: item.quantity,
-        totalAmount: item.totalAmount,
+        variant: item.variant || item.itemName || 'நகை',
+        weight: item.gWt || item.totalWeight || item.nettWt || 0,
+        quantity: item.quantity || 1,
+        gWt: item.gWt || 0,
+        cNo: item.cNo || 0,
+        cWt: item.cWt || 0,
+        tcWt: item.tcWt || 0,
+        nettWt: item.nettWt || 0,
+        touch: item.touch || 0,
+        pureWt: item.pureWt || 0,
+        mc: item.mc || 0,
+        totalAmount: item.totalAmount || item.mc || 0,
         discountAmount: item.discountAmount || 0,
-        total: item.total,
+        total: item.total || item.mc || 0,
         date
       }
 
@@ -420,16 +361,14 @@ export default function App() {
     return {
       billNo,
       billId,
-      customerName: customerName || 'மாரி',
+      customerName: customerName || 'வாடிக்கையாளர்',
       mobile: mobile || '',
       items: cartItems,
+      kachaItems: kachaItems,
       date,
       goldRate,
       silverRate,
-      oldSilverAmount,
-      oldSilverWeight,
-      oldGoldAmount,
-      oldGoldWeight
+      settlement
     }
   }
 
@@ -439,15 +378,13 @@ export default function App() {
     return <Login onLogin={handleLogin} onShowSignup={() => setShowSignup(true)} />
   }
 
-  // ── Pages ──────────────────────────────────────────────────────────────────
+  // ── Pages (Cleaned & Streamlined: Old Buyback and Service Log removed) ─────
   const pages = {
     dashboard:   <Dashboard      products={products}   sales={soldItems}  setActiveTab={setActiveTab} />,
     stock:       <StockDashboard products={products}   onDelete={deleteProduct} role={user?.role} />,
     add:         <AddStock       onAddProduct={addProduct} />,
     sell:        <SellDashboard  products={products}   processSale={processSale} />,
     sold:        <SoldItems      soldItems={soldItems} onDeleteSale={deleteSale} />,
-    old_buyback: <OldBuyback     buybacks={buybacks}   onAddBuyback={addBuyback} onDeleteBuyback={deleteBuyback} />,
-    reports:     <ServiceLog     serviceEntries={serviceEntries} onAddService={addService} onDeleteService={deleteService} />
   }
 
   const currentPage = pages[activeTab] || pages.dashboard
