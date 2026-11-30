@@ -212,66 +212,126 @@ export default function App() {
     await deleteSupabaseRecord('products', id)
   }
 
-  // ── Sale Delete (with Automatic Stock Restoration to Inventory) ────────────
-  const deleteSale = async (id) => {
-    const sale = soldItems.find(s => String(s.id) === String(id))
+  // ── Sale Delete (with Instant Automatic Stock Restoration to Inventory) ───
+  const deleteSale = async (identifier) => {
+    // 1. Locate sale by id or billId
+    const sale = soldItems.find(s => 
+      String(s.id) === String(identifier) || 
+      String(s.billId) === String(identifier)
+    )
     
-    if (sale) {
-      const restoreQty = parseInt(sale.quantity || 1)
-      const restoreWeight = parseFloat(sale.weight || sale.gWt || 0)
-
-      // Fetch fresh database stock to avoid any stale data
-      const freshDb = await fetchSupabaseData('products')
-      const currentProducts = (freshDb && freshDb.length > 0) ? freshDb : products
-
-      // Match item in inventory by normalized fields
-      const pIdx = currentProducts.findIndex(p =>
-        normalizeText(p.category) === normalizeText(sale.category) &&
-        normalizeText(p.subcategory) === normalizeText(sale.subcategory) &&
-        normalizeText(p.variant) === normalizeText(sale.variant) &&
-        normalizeText(p.detail) === normalizeText(sale.detail)
-      )
-
-      if (pIdx !== -1) {
-        // Increment quantity and weight of existing stock item
-        const existingProd = currentProducts[pIdx]
-        const updatedQty = (parseInt(existingProd.quantity) || 0) + restoreQty
-        const updatedWeight = (parseFloat(existingProd.weight) || 0) + restoreWeight
-
-        const updatedProd = {
-          ...existingProd,
-          quantity: updatedQty,
-          weight: updatedWeight
-        }
-
-        const updatedProds = currentProducts.map(p => String(p.id) === String(existingProd.id) ? updatedProd : p)
-        setProducts(updatedProds)
-        localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProds))
-        await updateSupabaseRecord('products', existingProd.id, { quantity: updatedQty, weight: updatedWeight })
-      } else {
-        // Re-create product item in inventory
-        const newProd = {
-          id: String(Date.now()),
-          category: sale.category,
-          subcategory: sale.subcategory || '',
-          variant: canonicalVariant(sale.variant),
-          detail: canonicalDetail(sale.detail),
-          quantity: restoreQty,
-          weight: restoreWeight,
-          createdAt: new Date().toISOString()
-        }
-        const updatedProds = [newProd, ...currentProducts]
-        setProducts(updatedProds)
-        localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProds))
-        await insertSupabaseRecord('products', newProd)
-      }
+    if (!sale) {
+      console.warn('விற்பனைப் பதிவு கிடைக்கவில்லை (Sale record not found):', identifier)
+      return { success: false, message: 'விற்பனைப் பதிவு கிடைக்கவில்லை' }
     }
 
-    // Delete sale record from sales
-    const updatedSales = soldItems.filter(s => String(s.id) !== String(id))
+    const restoreQty = parseInt(sale.quantity || 1)
+    const restoreWeight = parseFloat(sale.gWt || sale.weight || sale.nettWt || 0)
+
+    // 2. Synchronously restore stock into products state & localStorage
+    let updatedProducts = [...products]
+    let existingIdx = -1
+
+    // Match by productId if available
+    if (sale.productId) {
+      existingIdx = updatedProducts.findIndex(p => String(p.id) === String(sale.productId))
+    }
+
+    // Otherwise match by canonical variant & category
+    if (existingIdx === -1) {
+      existingIdx = updatedProducts.findIndex(p => {
+        const normSaleVar = normalizeText(sale.variant)
+        const normPVar    = normalizeText(p.variant)
+        const varMatch    = normPVar === normSaleVar || normPVar.includes(normSaleVar) || normSaleVar.includes(normPVar)
+        const catMatch    = !sale.category || normalizeText(p.category) === normalizeText(sale.category)
+        return varMatch && catMatch
+      })
+    }
+
+    if (existingIdx !== -1) {
+      // Existing product found -> Increment quantity and weight
+      const existing = updatedProducts[existingIdx]
+      const updatedQty = (parseInt(existing.quantity) || 0) + restoreQty
+      const updatedWeight = parseFloat(((parseFloat(existing.weight) || 0) + restoreWeight).toFixed(3))
+
+      const updatedProd = {
+        ...existing,
+        quantity: updatedQty,
+        weight: updatedWeight
+      }
+      updatedProducts[existingIdx] = updatedProd
+
+      // Background cloud update
+      updateSupabaseRecord('products', existing.id, { quantity: updatedQty, weight: updatedWeight }).catch(console.warn)
+    } else {
+      // Product not found in active stock -> Re-create it in products
+      const newProd = {
+        id: String(Date.now()),
+        category: sale.category || 'பொது',
+        subcategory: sale.subcategory || '',
+        variant: canonicalVariant(sale.variant),
+        detail: canonicalDetail(sale.detail || ''),
+        quantity: restoreQty,
+        weight: restoreWeight,
+        createdAt: new Date().toISOString()
+      }
+      updatedProducts = [newProd, ...updatedProducts]
+
+      // Background cloud insert
+      insertSupabaseRecord('products', newProd).catch(console.warn)
+    }
+
+    // Save restored products to state & localStorage
+    setProducts(updatedProducts)
+    localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProducts))
+
+    // 3. Remove sale record from soldItems state & localStorage immediately
+    const updatedSales = soldItems.filter(s => 
+      String(s.id) !== String(sale.id) && String(s.billId) !== String(identifier)
+    )
     setSoldItems(updatedSales)
     localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(updatedSales))
-    await deleteSupabaseRecord('sales', id)
+
+    // Background cloud delete
+    deleteSupabaseRecord('sales', sale.id).catch(console.warn)
+
+    return {
+      success: true,
+      variant: sale.variant,
+      restoredQty: restoreQty,
+      restoredWeight: restoreWeight,
+      billId: sale.billId
+    }
+  }
+
+  // ── Purge / Clear Old Bills in Date Range ──────────────────────────────────
+  const purgeSalesByDateRange = async (startDate, endDate) => {
+    const start = new Date(startDate)
+    start.setHours(0, 0, 0, 0)
+    const end = new Date(endDate)
+    end.setHours(23, 59, 59, 999)
+
+    const salesToKeep = soldItems.filter(s => {
+      const sDate = new Date(s.date || s.createdAt)
+      return sDate < start || sDate > end
+    })
+
+    const salesToDelete = soldItems.filter(s => {
+      const sDate = new Date(s.date || s.createdAt)
+      return sDate >= start && sDate <= end
+    })
+
+    setSoldItems(salesToKeep)
+    localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(salesToKeep))
+
+    // Delete in Supabase in background
+    for (const s of salesToDelete) {
+      deleteSupabaseRecord('sales', s.id).catch(console.warn)
+    }
+
+    return {
+      deletedCount: salesToDelete.length
+    }
   }
 
   // ── Professional Wholesale Estimate Sale Processing ────────────────────────
@@ -324,6 +384,7 @@ export default function App() {
 
       const saleRecord = {
         id: String(Date.now() + Math.random()),
+        productId: item.productId || '',
         billNo,
         billId,
         customerName: customerName || 'வாடிக்கையாளர்',
@@ -331,6 +392,7 @@ export default function App() {
         category: item.category || '',
         subcategory: item.subcategory || '',
         variant: item.variant || item.itemName || 'நகை',
+        detail: item.detail || '',
         weight: item.gWt || item.totalWeight || item.nettWt || 0,
         quantity: item.quantity || 1,
         gWt: item.gWt || 0,
@@ -384,7 +446,7 @@ export default function App() {
     stock:       <StockDashboard products={products}   onDelete={deleteProduct} role={user?.role} />,
     add:         <AddStock       onAddProduct={addProduct} />,
     sell:        <SellDashboard  products={products}   processSale={processSale} />,
-    sold:        <SoldItems      soldItems={soldItems} onDeleteSale={deleteSale} />,
+    sold:        <SoldItems      soldItems={soldItems} onDeleteSale={deleteSale} onPurgeSales={purgeSalesByDateRange} />,
   }
 
   const currentPage = pages[activeTab] || pages.dashboard

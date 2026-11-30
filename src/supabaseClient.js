@@ -13,11 +13,19 @@ try {
   console.warn('Supabase initialization fallback:', e)
 }
 
-// Helper functions for data sync (with 100% safe error handling)
+// Helper to prevent network calls from hanging indefinitely
+const withTimeout = (promise, ms = 2500) => {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Supabase request timeout')), ms))
+  ])
+}
+
+// Helper functions for data sync (with 100% safe error handling & fast timeout)
 export const fetchSupabaseData = async (table) => {
   try {
     if (!supabase) return null
-    const { data, error } = await supabase.from(table).select('*')
+    const { data, error } = await withTimeout(supabase.from(table).select('*'))
     if (error) {
       console.warn(`Supabase fetch error for ${table}:`, error.message)
       return null
@@ -32,7 +40,7 @@ export const fetchSupabaseData = async (table) => {
 export const insertSupabaseRecord = async (table, record) => {
   try {
     if (!supabase) return null
-    const { data, error } = await supabase.from(table).insert([record]).select()
+    const { data, error } = await withTimeout(supabase.from(table).insert([record]).select())
     if (error) {
       console.warn(`Supabase insert error for ${table}:`, error.message)
       return null
@@ -47,7 +55,7 @@ export const insertSupabaseRecord = async (table, record) => {
 export const updateSupabaseRecord = async (table, id, updates) => {
   try {
     if (!supabase) return null
-    const { data, error } = await supabase.from(table).update(updates).eq('id', id).select()
+    const { data, error } = await withTimeout(supabase.from(table).update(updates).eq('id', id).select())
     if (error) {
       console.warn(`Supabase update error for ${table}:`, error.message)
       return null
@@ -62,7 +70,7 @@ export const updateSupabaseRecord = async (table, id, updates) => {
 export const deleteSupabaseRecord = async (table, id) => {
   try {
     if (!supabase) return null
-    const { data, error } = await supabase.from(table).delete().eq('id', id)
+    const { data, error } = await withTimeout(supabase.from(table).delete().eq('id', id))
     if (error) {
       console.warn(`Supabase delete error for ${table}:`, error.message)
       return null
@@ -77,7 +85,7 @@ export const deleteSupabaseRecord = async (table, id) => {
 export const clearSupabaseTable = async (table) => {
   try {
     if (!supabase) return null
-    const { data, error } = await supabase.from(table).delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    const { data, error } = await withTimeout(supabase.from(table).delete().neq('id', '00000000-0000-0000-0000-000000000000'))
     if (error) {
       console.warn(`Supabase clear error for ${table}:`, error.message)
       return null
