@@ -8,38 +8,38 @@ const Header = ({ username = 'Admin', onLogout, onMenuClick }) => {
       <div className="flex" style={{ gap: 10, alignItems: 'center' }}>
         {/* Mobile Hamburger Button */}
         <button
-          className="btn btn-ghost menu-toggle-btn"
+          className="menu-toggle-btn"
           onClick={onMenuClick}
-          title="மெனு (Menu)"
-          style={{ padding: '6px 8px', borderRadius: 8 }}
+          title="பட்டி (Menu)"
+          style={{ width: '34px', height: '34px', borderRadius: '4px' }}
         >
-          <Menu size={22} />
+          <Menu size={18} />
         </button>
 
         <div className="flex" style={{ gap: 10, alignItems: 'center' }}>
-          <EagleLogo size={32} />
+          <EagleLogo size={28} />
           <div>
             <span className="header-title">Eagle Silvers</span>
-            <span className="header-subtitle hidden-mobile">Wholesale • நகை வணிக முறைமை</span>
+            <span className="header-subtitle hidden-mobile">சிவகாசி • மொத்த நகை வணிக மேலாண்மை</span>
           </div>
         </div>
       </div>
 
-      <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div className="header-actions">
         <div className="user-chip">
           <div className="user-avatar">
             {(username || 'A').charAt(0).toUpperCase()}
           </div>
-          <span className="hidden-mobile">{username}</span>
+          <span>{username}</span>
         </div>
 
         <button
-          className="btn btn-danger-ghost flex"
+          className="btn btn-ghost"
           onClick={onLogout}
           title="வெளியேறு (Logout)"
-          style={{ gap: 4, padding: '6px 12px', height: '36px' }}
+          style={{ height: '32px', padding: '0 10px', fontSize: '12px', color: 'var(--danger)' }}
         >
-          <LogOut size={15} />
+          <LogOut size={14} />
           <span className="hidden-mobile">வெளியேறு</span>
         </button>
       </div>

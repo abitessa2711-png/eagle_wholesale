@@ -3,10 +3,12 @@ import { ShoppingBag, Plus, Trash2, AlertTriangle, Printer, Search, RefreshCw, C
 import BillModal from './BillModal'
 
 const SellDashboard = ({ products = [], processSale }) => {
-  // ── Customer & Rates ────────────────────────────────────────────────────────
+  // ── Customer, Rates & Previous Balances ─────────────────────────────────────
   const [customerName, setCustomerName] = useState('')
   const [mobile, setMobile]             = useState('')
   const [silverRate, setSilverRate]     = useState('')
+  const [prevPureBal, setPrevPureBal]   = useState('0.000') // Opening pure metal balance (from previous slip)
+  const [prevCashBal, setPrevCashBal]   = useState('0')     // Opening cash / M.C balance (from previous slip)
   
   // ── KACHA (Old Silver Inward) State ─────────────────────────────────────────
   const [kachaItems, setKachaItems]     = useState([])
@@ -32,7 +34,8 @@ const SellDashboard = ({ products = [], processSale }) => {
     gWt: '',
     cNo: '0',
     cWt: '0',
-    touch: '78.00' // default wholesale purity %
+    touch: '78.00', // default wholesale purity %
+    mcRate: '10'    // default Making Charge ₹10/g
   })
 
   const [completedBill, setCompletedBill] = useState(null)
@@ -139,8 +142,9 @@ const SellDashboard = ({ products = [], processSale }) => {
   const itemNettWt      = Math.max(0, parseFloat((parsedItemGwt - itemTcWt).toFixed(3)))
   const parsedItemTouch = parseFloat(itemForm.touch) || 0
   const itemPureWt      = parseFloat(((itemNettWt * parsedItemTouch) / 100).toFixed(3))
-  // Making Charge (M.C): fixed at ₹10 per gram of Nett Weight
-  const itemMc          = Math.round(itemNettWt * 10)
+  const parsedItemMcRate = parseFloat(itemForm.mcRate) || 0
+  // Making Charge (M.C): calculated as Nett Weight * M.C Rate (e.g. ₹10/g or custom)
+  const itemMc          = Math.round(itemNettWt * parsedItemMcRate)
 
   const handleAddToCart = (e) => {
     e.preventDefault()
@@ -182,6 +186,7 @@ const SellDashboard = ({ products = [], processSale }) => {
       nettWt: itemNettWt,
       touch: parsedItemTouch,
       pureWt: itemPureWt,
+      mcRate: parsedItemMcRate,
       mc: itemMc,
       totalAmount: itemMc,
       total: itemMc
@@ -194,7 +199,8 @@ const SellDashboard = ({ products = [], processSale }) => {
       gWt: '',
       cNo: '0',
       cWt: '0',
-      touch: '78.00'
+      touch: '78.00',
+      mcRate: '10'
     })
     setSelectedProductId('')
     setFilterCat('')
@@ -208,7 +214,7 @@ const SellDashboard = ({ products = [], processSale }) => {
     setCart(prev => prev.filter(item => item.id !== id))
   }
 
-  // ── Overall Totals & Settlement Summary ─────────────────────────────────────
+  // ── Overall Totals & Settlement Summary (Matching Eagle Silvers Slips) ──────
   const totalKachaGwt   = kachaItems.reduce((s, k) => s + (k.gWt || 0), 0)
   const totalKachaTcwt  = kachaItems.reduce((s, k) => s + (k.tcWt || 0), 0)
   const totalKachaNett  = kachaItems.reduce((s, k) => s + (k.nettWt || 0), 0)
@@ -221,25 +227,33 @@ const SellDashboard = ({ products = [], processSale }) => {
   const totalSalePure   = cart.reduce((s, i) => s + (i.pureWt || 0), 0)
   const totalSaleMc     = cart.reduce((s, i) => s + (i.mc || 0), 0)
 
-  // Net Metal Balance: Sale Pure - Kacha Pure
-  const netPureBalance  = parseFloat((totalSalePure - totalKachaPure).toFixed(3))
+  const parsedPrevPure  = parseFloat(prevPureBal) || 0
+  const parsedPrevCash  = parseFloat(prevCashBal) || 0
+
+  // Total Inward Pure Metal = Previous Pure Balance + Kacha Pure
+  const totalInwardPure = parseFloat((parsedPrevPure + totalKachaPure).toFixed(3))
+  // Net Metal Balance (*): Inward Pure - Outward Pure
+  // If positive: shop owes pure silver or carries forward balance
+  // If negative: customer owes pure silver
+  const netPureBalance  = parseFloat((totalInwardPure - totalSalePure).toFixed(3))
+  // Net Cash / M.C Balance (**): Previous Cash - Current M.C
+  const netCashBalance  = Math.round(parsedPrevCash - totalSaleMc)
+
   const parsedSilverRate = parseFloat(silverRate) || 0
 
-  // Financial Settlement
-  // If netPureBalance > 0 (Customer took more pure silver):
-  //   Customer pays: (netPureBalance * silverRate) + totalSaleMc
-  // If netPureBalance < 0 (Customer gave more pure silver in Kacha):
-  //   Shop refunds: (abs(netPureBalance) * silverRate) - totalSaleMc (if rate specified)
+  // Financial settlement if customer settles in cash
+  // If netPureBalance < 0: Customer must give pure silver or pay cash: abs(netPureBalance) * rate
+  // Net payable in cash = abs(netPureBalance)*rate + abs(netCashBalance)
+  let isCustomerPaying = netPureBalance <= 0
   let netSettlementAmount = 0
-  let isCustomerPaying = true
-
-  if (netPureBalance >= 0) {
+  if (netPureBalance < 0) {
     isCustomerPaying = true
-    netSettlementAmount = Math.round((netPureBalance * parsedSilverRate) + totalSaleMc)
+    netSettlementAmount = Math.round((Math.abs(netPureBalance) * parsedSilverRate) + Math.abs(netCashBalance))
   } else {
+    // Customer has surplus pure silver
     isCustomerPaying = false
-    const metalRefundValue = Math.abs(netPureBalance) * parsedSilverRate
-    netSettlementAmount = Math.max(0, Math.round(metalRefundValue - totalSaleMc))
+    const metalRefund = netPureBalance * parsedSilverRate
+    netSettlementAmount = Math.max(0, Math.round(metalRefund + netCashBalance))
   }
 
   // ── Complete & Generate Bill ────────────────────────────────────────────────
@@ -263,7 +277,11 @@ const SellDashboard = ({ products = [], processSale }) => {
         totalSaleNett,
         totalSalePure,
         totalSaleMc,
+        prevPureBal: parsedPrevPure,
+        prevCashBal: parsedPrevCash,
+        totalInwardPure,
         netPureBalance,
+        netCashBalance,
         silverRate: parsedSilverRate,
         isCustomerPaying,
         netSettlementAmount
@@ -284,6 +302,8 @@ const SellDashboard = ({ products = [], processSale }) => {
       setCustomerName('')
       setMobile('')
       setSilverRate('')
+      setPrevPureBal('0.000')
+      setPrevCashBal('0')
     } catch (err) {
       setError(err.message || 'பில் செயலாக்கத்தில் பிழை ஏற்பட்டது')
     } finally {
@@ -313,9 +333,9 @@ const SellDashboard = ({ products = [], processSale }) => {
       {/* ── TOP SECTION: Customer & Today's Silver Rate ──────────────────────── */}
       <div className="card mb-16" style={{ padding: '16px 20px', background: '#FFFFFF' }}>
         <div className="card-title" style={{ fontSize: '14.5px', marginBottom: 12 }}>
-          1. வாடிக்கையாளர் &amp; வெள்ளி விலை விபரம் (Customer &amp; Rate Details)
+          1. வாடிக்கையாளர் &amp; முந்தைய இருப்பு விபரம் (Customer &amp; Account Details)
         </div>
-        <div className="responsive-grid-3">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
           <div className="form-group">
             <label>வாடிக்கையாளர் பெயர் (Customer Name)</label>
             <input
@@ -342,6 +362,26 @@ const SellDashboard = ({ products = [], processSale }) => {
               placeholder="எ.கா. 95.00"
               value={silverRate}
               onChange={e => setSilverRate(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>முந்தைய பியூர் இருப்பு (Prev Pure Bal in g)</label>
+            <input
+              type="number"
+              step="0.001"
+              placeholder="0.000"
+              value={prevPureBal}
+              onChange={e => setPrevPureBal(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>முந்தைய கூலி இருப்பு (Prev MC/Cash ₹)</label>
+            <input
+              type="number"
+              step="1"
+              placeholder="0"
+              value={prevCashBal}
+              onChange={e => setPrevCashBal(e.target.value)}
             />
           </div>
         </div>
@@ -495,7 +535,7 @@ const SellDashboard = ({ products = [], processSale }) => {
                     setFilterDetail('')
                   }}
                 >
-                  <option value="">— தேர்வு செய்க —</option>
+                  <option value="">பிரிவு தேர்வு செய்க</option>
                   {availableCats.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
@@ -511,7 +551,7 @@ const SellDashboard = ({ products = [], processSale }) => {
                   }}
                   disabled={!filterCat}
                 >
-                  <option value="">— அனைத்தும் —</option>
+                  <option value="">அனைத்து துணைப்பிரிவுகளும்</option>
                   {availableSubcats.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -529,7 +569,7 @@ const SellDashboard = ({ products = [], processSale }) => {
                   }}
                   disabled={!filterCat}
                 >
-                  <option value="">— தேர்வு செய்க —</option>
+                  <option value="">மாடல் தேர்வு செய்க</option>
                   {availableVariants.map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
               </div>
@@ -541,7 +581,7 @@ const SellDashboard = ({ products = [], processSale }) => {
                   onChange={e => setFilterDetail(e.target.value)}
                   disabled={availableDetails.length === 0}
                 >
-                  <option value="">— ஏதுமில்லை —</option>
+                  <option value="">விவரம் ஏதுமில்லை</option>
                   {availableDetails.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
@@ -598,33 +638,42 @@ const SellDashboard = ({ products = [], processSale }) => {
               </div>
             </div>
 
-            {/* Step 4: Calculations (TC-Wt, Nett Wt, Touch %, Pure Wt, M.C @ 10) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, background: 'rgba(26, 61, 99, 0.05)', padding: '8px', borderRadius: 8, marginBottom: 12, fontSize: '11px', textAlign: 'center' }}>
+            {/* Step 4: Calculations (TC-Wt, Nett Wt, Touch %, Pure Wt, M.C Rate, Total M.C) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '8px', borderRadius: 6, marginBottom: 12, fontSize: '11px', textAlign: 'center' }}>
               <div>
                 <span style={{ color: 'var(--text-sub)', display: 'block' }}>TC-Wt</span>
-                <strong>{itemTcWt.toFixed(3)}g</strong>
+                <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{itemTcWt.toFixed(3)}g</strong>
               </div>
               <div>
                 <span style={{ color: 'var(--text-sub)', display: 'block' }}>Nett Wt</span>
-                <strong>{itemNettWt.toFixed(3)}g</strong>
+                <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{itemNettWt.toFixed(3)}g</strong>
               </div>
               <div>
                 <span style={{ color: 'var(--text-sub)', display: 'block' }}>% Touch</span>
                 <input
                   type="number"
                   step="0.01"
-                  style={{ width: '50px', height: '24px', padding: '2px 4px', fontSize: '11px', textAlign: 'center', border: '1px solid #1A3D63', borderRadius: 4, background: '#FFFFFF' }}
+                  style={{ width: '52px', height: '24px', padding: '2px 4px', fontSize: '11px', textAlign: 'center', border: '1px solid #CBD5E1', borderRadius: 4, background: '#FFFFFF', fontVariantNumeric: 'tabular-nums' }}
                   value={itemForm.touch}
                   onChange={e => setItemForm({ ...itemForm, touch: e.target.value })}
                 />
               </div>
               <div>
                 <span style={{ color: 'var(--text-sub)', display: 'block' }}>Pure Wt</span>
-                <strong style={{ color: '#1A3D63' }}>{itemPureWt.toFixed(3)}g</strong>
+                <strong style={{ color: '#1A3D63', fontVariantNumeric: 'tabular-nums' }}>{itemPureWt.toFixed(3)}g</strong>
               </div>
               <div>
-                <span style={{ color: 'var(--text-sub)', display: 'block' }}>M.C (₹10/g)</span>
-                <strong style={{ color: '#10B981' }}>₹{itemMc}</strong>
+                <span style={{ color: 'var(--text-sub)', display: 'block' }}>M.C கூலி (₹/g)</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                  <input
+                    type="number"
+                    step="1"
+                    style={{ width: '42px', height: '24px', padding: '2px 4px', fontSize: '11px', textAlign: 'center', border: '1px solid #CBD5E1', borderRadius: 4, background: '#FFFFFF' }}
+                    value={itemForm.mcRate}
+                    onChange={e => setItemForm({ ...itemForm, mcRate: e.target.value })}
+                  />
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#0F766E' }}>=₹{itemMc}</span>
+                </div>
               </div>
             </div>
 
@@ -645,15 +694,15 @@ const SellDashboard = ({ products = [], processSale }) => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '240px', overflowY: 'auto' }}>
                 {cart.map((item, idx) => (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, fontSize: '12px' }}>
+                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 6, fontSize: '12px' }}>
                     <div>
-                      <span className="fw-700" style={{ color: '#166534' }}>#{idx + 1} {item.itemName}</span>
-                      <div style={{ fontSize: '11px', color: '#15803D' }}>
-                        {item.quantity} pc | G.Wt: <strong>{item.gWt.toFixed(3)}g</strong> | Nett: <strong>{item.nettWt.toFixed(3)}g</strong> ({item.touch}%) | M.C: ₹{item.mc}
+                      <span className="fw-700" style={{ color: '#0F172A' }}>#{idx + 1} {item.itemName}</span>
+                      <div style={{ fontSize: '11px', color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
+                        {item.quantity} pc | G.Wt: <strong>{item.gWt.toFixed(3)}g</strong> | C:{item.cNo}×{item.cWt.toFixed(3)}g | Nett: <strong>{item.nettWt.toFixed(3)}g</strong> ({item.touch}%) | M.C: ₹{item.mc}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="fw-700" style={{ color: '#15803D', fontSize: '13px' }}>
+                      <span className="fw-700" style={{ color: '#0F766E', fontSize: '13px', fontVariantNumeric: 'tabular-nums' }}>
                         {item.pureWt.toFixed(3)}g Pure
                       </span>
                       <button
@@ -675,13 +724,13 @@ const SellDashboard = ({ products = [], processSale }) => {
       </div>
 
       {/* ── BOTTOM SETTLEMENT & ESTIMATE BILL GENERATION CARD ──────────────────── */}
-      <div className="card" style={{ padding: '20px 24px', background: '#FFFFFF', border: '2px solid #1A3D63', borderRadius: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, borderBottom: '1.5px solid rgba(26, 61, 99, 0.15)', paddingBottom: 12, marginBottom: 16 }}>
+      <div className="card" style={{ padding: '20px 24px', background: '#FFFFFF', border: '1.5px solid #CBD5E1', borderRadius: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, borderBottom: '1px solid #E2E8F0', paddingBottom: 12, marginBottom: 16 }}>
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0A1931', margin: 0, fontFamily: 'Outfit, sans-serif' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
               இறுதி எஸ்டிமேட் கணக்கீடு &amp; செட்டில்மென்ட் (Final Estimate Settlement)
             </h3>
-            <span style={{ fontSize: '12px', color: '#4A7FA7' }}>Ref: Wholesale Pure Metal Balance &amp; M.C Cash Calculation</span>
+            <span style={{ fontSize: '12px', color: '#64748B' }}>Ref: Wholesale Pure Metal Balance &amp; M.C Cash Calculation</span>
           </div>
           <button
             onClick={handleGenerateBill}
@@ -695,42 +744,42 @@ const SellDashboard = ({ products = [], processSale }) => {
 
         {/* 4 Summary Metric Columns */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
-          <div style={{ padding: '10px 14px', background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 10 }}>
-            <span style={{ fontSize: '11px', color: '#0284C7', fontWeight: 700, display: 'block' }}>1. வாங்கிய பியூர் எடை (Sale Pure)</span>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#0369A1' }}>{totalSalePure.toFixed(3)}g</div>
-            <span style={{ fontSize: '10.5px', color: '#0284C7' }}>Nett Wt: {totalSaleNett.toFixed(3)}g</span>
+          <div style={{ padding: '10px 14px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 6 }}>
+            <span style={{ fontSize: '11px', color: '#475569', fontWeight: 700, display: 'block' }}>1. புதிய பியூர் எடை (Sale Pure)</span>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', fontVariantNumeric: 'tabular-nums' }}>{totalSalePure.toFixed(3)}g</div>
+            <span style={{ fontSize: '10.5px', color: '#64748B' }}>Nett Wt: {totalSaleNett.toFixed(3)}g</span>
           </div>
 
-          <div style={{ padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10 }}>
-            <span style={{ fontSize: '11px', color: '#D97706', fontWeight: 700, display: 'block' }}>2. கச்சா பியூர் கழிவு (Kacha Pure)</span>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#B45309' }}>- {totalKachaPure.toFixed(3)}g</div>
-            <span style={{ fontSize: '10.5px', color: '#D97706' }}>Nett Wt: {totalKachaNett.toFixed(3)}g</span>
+          <div style={{ padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6 }}>
+            <span style={{ fontSize: '11px', color: '#D97706', fontWeight: 700, display: 'block' }}>2. வரவு பியூர் (Prev + Kacha)</span>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: '#B45309', fontVariantNumeric: 'tabular-nums' }}>+ {totalInwardPure.toFixed(3)}g</div>
+            <span style={{ fontSize: '10.5px', color: '#D97706' }}>Prev: {parsedPrevPure.toFixed(3)}g | Kacha: {totalKachaPure.toFixed(3)}g</span>
           </div>
 
-          <div style={{ padding: '10px 14px', background: netPureBalance >= 0 ? '#FEF2F2' : '#F0FDF4', border: `1px solid ${netPureBalance >= 0 ? '#FECACA' : '#BBF7D0'}`, borderRadius: 10 }}>
-            <span style={{ fontSize: '11px', color: netPureBalance >= 0 ? '#DC2626' : '#16A34A', fontWeight: 700, display: 'block' }}>
-              3. பாக்கி பியூர் வெள்ளி (Met Bal)
+          <div style={{ padding: '10px 14px', background: netPureBalance < 0 ? '#FEF2F2' : '#F0FDF4', border: `1px solid ${netPureBalance < 0 ? '#FECACA' : '#BBF7D0'}`, borderRadius: 6 }}>
+            <span style={{ fontSize: '11px', color: netPureBalance < 0 ? '#DC2626' : '#16A34A', fontWeight: 700, display: 'block' }}>
+              3. நிகர பியூர் இருப்பு (* Met Bal)
             </span>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: netPureBalance >= 0 ? '#B91C1C' : '#15803D' }}>
-              {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}g` : `${netPureBalance.toFixed(3)}g`}
+            <div style={{ fontSize: '18px', fontWeight: 800, color: netPureBalance < 0 ? '#B91C1C' : '#15803D', fontVariantNumeric: 'tabular-nums' }}>
+              {netPureBalance > 0 ? `+${netPureBalance.toFixed(3)}g` : `${netPureBalance.toFixed(3)}g`}
             </div>
-            <span style={{ fontSize: '10.5px', color: netPureBalance >= 0 ? '#DC2626' : '#16A34A' }}>
-              {netPureBalance >= 0 ? 'வாடிக்கையாளர் தர வேண்டியது' : 'கடை தர வேண்டியது'}
+            <span style={{ fontSize: '10.5px', color: netPureBalance < 0 ? '#DC2626' : '#16A34A' }}>
+              {netPureBalance < 0 ? 'வாடிக்கையாளர் தர வேண்டியது' : 'கடை தர வேண்டியது'}
             </span>
           </div>
 
-          <div style={{ padding: '10px 14px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 10 }}>
-            <span style={{ fontSize: '11px', color: '#475569', fontWeight: 700, display: 'block' }}>4. மொத்த கூலி (Total M.C)</span>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>₹{totalSaleMc.toLocaleString('en-IN')}</div>
-            <span style={{ fontSize: '10.5px', color: '#475569' }}>Rate: ₹10/g on Nett Wt</span>
+          <div style={{ padding: '10px 14px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 6 }}>
+            <span style={{ fontSize: '11px', color: '#475569', fontWeight: 700, display: 'block' }}>4. நிகர கூலி இருப்பு (** MC Bal)</span>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', fontVariantNumeric: 'tabular-nums' }}>₹{netCashBalance.toLocaleString('en-IN')}</div>
+            <span style={{ fontSize: '10.5px', color: '#475569' }}>Prev: ₹{parsedPrevCash} | Bill MC: -₹{totalSaleMc}</span>
           </div>
         </div>
 
-        {/* Big Highlight Status Box */}
+        {/* Big Highlight Status Box — Solid High Contrast Enterprise Palette */}
         <div style={{
           padding: '14px 18px',
-          borderRadius: 10,
-          background: isCustomerPaying ? 'linear-gradient(135deg, #1A3D63 0%, #0A1931 100%)' : '#047857',
+          borderRadius: 6,
+          background: isCustomerPaying ? '#1E293B' : '#0F766E',
           color: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',
@@ -740,20 +789,20 @@ const SellDashboard = ({ products = [], processSale }) => {
         }}>
           <div>
             <div style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.8px', opacity: 0.85 }}>
-              {isCustomerPaying ? 'வாடிக்கையாளர் செலுத்த வேண்டிய இறுதித் தொகை (Customer To Pay):' : 'கடை வாடிக்கையாளருக்கு அளிக்க வேண்டிய தொகை (Shop To Refund):'}
+              {isCustomerPaying ? 'வாடிக்கையாளர் செலுத்த வேண்டிய ரொக்கத் தொகை (Customer Cash To Pay):' : 'கடை வாடிக்கையாளருக்கு அளிக்க வேண்டிய ரொக்கத் தொகை (Shop Cash To Refund):'}
             </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'Outfit, sans-serif' }}>
+            <div style={{ fontSize: '24px', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
               ₹{netSettlementAmount.toLocaleString('en-IN')}
             </div>
             <div style={{ fontSize: '11px', opacity: 0.9 }}>
               {parsedSilverRate > 0 
-                ? `(பாக்கி பியூர்: ${Math.abs(netPureBalance).toFixed(3)}g × ₹${parsedSilverRate}/g) ${isCustomerPaying ? `+ கூலி: ₹${totalSaleMc}` : `- கூலி கழிவு: ₹${totalSaleMc}`}`
-                : `வெள்ளி விலை கொடுக்கப்படவில்லை. பாக்கி பியூர் வெள்ளி: ${netPureBalance}g Pure + கூலி: ₹${totalSaleMc}`}
+                ? `(பியூர் வெள்ளி இருப்பு: ${Math.abs(netPureBalance).toFixed(3)}g × ₹${parsedSilverRate}/g) + நிகர கூலி இருப்பு: ₹${Math.abs(netCashBalance)}`
+                : `வெள்ளி விலை தரப்படவில்லை. பாக்கி பியூர் வெள்ளி: ${netPureBalance}g Pure | கூலி இருப்பு: ₹${netCashBalance}`}
             </div>
           </div>
 
           <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '13px', background: 'rgba(255,255,255,0.2)', padding: '6px 12px', borderRadius: 6, fontWeight: 700 }}>
+            <span style={{ fontSize: '12px', background: 'rgba(255,255,255,0.15)', padding: '6px 12px', borderRadius: 4, fontWeight: 700, border: '1px solid rgba(255,255,255,0.3)' }}>
               {isCustomerPaying ? 'Payment Due' : 'Refund Due'}
             </span>
           </div>

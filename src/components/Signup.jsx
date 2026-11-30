@@ -12,40 +12,84 @@ const Signup = ({ onBack, onSignupSuccess }) => {
     setSuccess(true)
     setTimeout(() => {
       onSignupSuccess()
-    }, 1500)
+    }, 1200)
   }
 
   return (
     <div style={{
-      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: '#060B28', fontFamily: "'Noto Sans Tamil', 'Inter', sans-serif"
+      minHeight: '100vh',
+      width: '100vw',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: '#0F172A',
+      padding: '24px 16px',
+      boxSizing: 'border-box'
     }}>
-      <div className="card" style={{ width: 420, maxWidth: '92vw', padding: 36, textAlign: 'center' }}>
-        <div style={{ width: 70, height: 70, margin: '0 auto 16px', borderRadius: '50%', background: '#091036', border: '1.5px solid #E5B869', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <EagleLogo size={46} />
+      <div style={{
+        width: '100%',
+        maxWidth: '400px',
+        background: '#FFFFFF',
+        borderRadius: 'var(--radius-lg)',
+        border: '1px solid #E2E8F0',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+        padding: '36px 28px',
+        boxSizing: 'border-box'
+      }}>
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
+          <div style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: 10 }}>
+            <EagleLogo size={50} />
+          </div>
+          <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+            புதிய கணக்கு பதிவு
+          </h2>
+          <p style={{ fontSize: '11px', color: '#64748B', marginTop: 4 }}>
+            Eagle Silvers Wholesale ERP
+          </p>
         </div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: 'white', marginBottom: 6 }}>புதிய கணக்கு பதிவு</h2>
-        <p style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 24 }}>Eagle Silvers Wholesale ERP</p>
 
         {success ? (
-          <div className="toast-success" style={{ justifyContent: 'center' }}>
-            கணக்கு வெற்றிபெற உருவாக்கப்பட்டது!
+          <div className="toast-success" style={{ justifyContent: 'center', marginBottom: 16 }}>
+            கணக்கு வெற்றிகரமாக உருவாக்கப்பட்டது!
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
-            <label>பெயர் (Full Name)</label>
-            <input className="input-glass" placeholder="உங்கள் பெயர்" value={name} onChange={e => setName(e.target.value)} required style={{ marginBottom: 12 }} />
+          <form onSubmit={handleSubmit}>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label>பெயர் (Full Name)</label>
+              <input
+                placeholder="உங்கள் பெயர்"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                required
+              />
+            </div>
 
-            <label>மின்னஞ்சல் (Email)</label>
-            <input type="email" className="input-glass" placeholder="email@example.com" value={email} onChange={e => setEmail(e.target.value)} required style={{ marginBottom: 12 }} />
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label>மின்னஞ்சல் (Email Address)</label>
+              <input
+                type="email"
+                placeholder="user@example.com"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+              />
+            </div>
 
-            <label>கடவுச்சொல் (Password)</label>
-            <input type="password" className="input-glass" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required style={{ marginBottom: 20 }} />
+            <div className="form-group" style={{ marginBottom: 20 }}>
+              <label>கடவுச்சொல் (Password)</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+              />
+            </div>
 
-            <button type="submit" className="btn btn-gold btn-full" style={{ marginBottom: 12 }}>
+            <button type="submit" className="btn btn-primary btn-full" style={{ height: '40px', marginBottom: 10 }}>
               பதிவு செய் (Register)
             </button>
-            <button type="button" className="btn btn-ghost btn-full" onClick={onBack}>
+            <button type="button" className="btn btn-ghost btn-full" onClick={onBack} style={{ height: '40px' }}>
               பின்செல் (Back to Login)
             </button>
           </form>

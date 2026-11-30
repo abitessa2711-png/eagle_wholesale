@@ -8,11 +8,12 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
   const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))]
 
   const filtered = products.filter(p => {
-    const matchesSearch = 
-      p.variant?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.subcategory?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.detail?.toLowerCase().includes(searchTerm.toLowerCase())
+    const term = searchTerm.toLowerCase().trim()
+    const matchesSearch = !term ||
+      p.variant?.toLowerCase().includes(term) ||
+      p.category?.toLowerCase().includes(term) ||
+      p.subcategory?.toLowerCase().includes(term) ||
+      p.detail?.toLowerCase().includes(term)
 
     const matchesCat = selectedCategory === 'All' || p.category === selectedCategory
     return matchesSearch && matchesCat
@@ -23,40 +24,41 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
   const totalStockWeight = products.reduce((sum, p) => sum + (p.weight || 0), 0)
 
   return (
-    <div className="animate-fade-in" style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
-      <div className="flex-between mb-16">
+    <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
+      {/* Title & Live Metric Line */}
+      <div className="flex-between mb-16" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)', fontFamily: 'Outfit, sans-serif' }}>
-            இருப்புப் பட்டியல் (Stock Inventory)
+          <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--slate-900)', margin: 0 }}>
+            நேரடி இருப்புப் பட்டியல் (Live Stock Inventory)
           </h2>
-          <p className="text-sub">
-            மொத்த சரக்கு: <strong style={{ color: 'var(--text-main)' }}>{totalStockQty} pcs</strong> | மொத்த எடை: <strong style={{ color: 'var(--text-main)' }}>{totalStockWeight.toFixed(3)}g</strong>
+          <p className="text-sub" style={{ marginTop: 2 }}>
+            மொத்த சரக்கு: <strong className="tabular-nums" style={{ color: 'var(--slate-900)' }}>{totalStockQty.toLocaleString('en-IN')} pcs</strong> | மொத்த எடை: <strong className="tabular-nums text-gold">{totalStockWeight.toFixed(3)}g</strong> ({filtered.length} வகைகள்)
           </p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="card mb-16" style={{ padding: '14px 16px' }}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
-            <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-sub)' }} />
+      <div className="card mb-16" style={{ padding: '12px 16px' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+            <Search size={15} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--slate-400)' }} />
             <input
               type="text"
-              placeholder="தேடுக (பொருள், வகை, விபரம்)..."
+              placeholder="பொருள், பிரிவு அல்லது விவரம் தேடுக..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              style={{ paddingLeft: 36, height: 38, fontSize: '13px' }}
+              style={{ paddingLeft: 34, height: 36, fontSize: '13px' }}
             />
           </div>
 
-          <div style={{ minWidth: '140px' }}>
+          <div style={{ minWidth: '160px' }}>
             <select
               value={selectedCategory}
               onChange={e => setSelectedCategory(e.target.value)}
-              style={{ height: 38, fontSize: '13px' }}
+              style={{ height: 36, fontSize: '13px' }}
             >
               {categories.map(c => (
-                <option key={c} value={c}>{c === 'All' ? 'அனைத்துப் பிரிவுகள்' : c}</option>
+                <option key={c} value={c}>{c === 'All' ? 'அனைத்துப் பிரிவுகள் (All Categories)' : c}</option>
               ))}
             </select>
           </div>
@@ -65,17 +67,17 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
 
       {/* Desktop Table View */}
       <div className="card desktop-table-view" style={{ padding: '0', overflow: 'hidden' }}>
-        <div className="table-wrap">
+        <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
           <table style={{ minWidth: '600px' }}>
             <thead>
               <tr>
                 <th style={{ width: '40px', textAlign: 'center' }}>#</th>
-                <th style={{ minWidth: '160px', textAlign: 'left' }}>பொருள் (Variant)</th>
-                <th style={{ minWidth: '100px', textAlign: 'left' }}>பிரிவு</th>
-                <th style={{ minWidth: '100px', textAlign: 'left' }}>உட்பிரிவு</th>
-                <th style={{ minWidth: '90px', textAlign: 'center' }}>அளவு</th>
-                <th style={{ minWidth: '110px', textAlign: 'right' }}>மொத்த எடை (Total Wt)</th>
-                {role === 'admin' && <th style={{ width: '50px', textAlign: 'center' }}></th>}
+                <th style={{ minWidth: '180px', textAlign: 'left' }}>பொருள் (Variant)</th>
+                <th style={{ minWidth: '110px', textAlign: 'left' }}>பிரிவு</th>
+                <th style={{ minWidth: '110px', textAlign: 'left' }}>உட்பிரிவு</th>
+                <th style={{ minWidth: '80px', textAlign: 'center' }}>அளவு</th>
+                <th style={{ minWidth: '120px', textAlign: 'right' }}>மொத்த எடை (Total Wt)</th>
+                {role === 'admin' && <th style={{ width: '45px', textAlign: 'center' }}></th>}
               </tr>
             </thead>
             <tbody>
@@ -86,28 +88,31 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
 
                 return (
                   <tr key={p.id || idx}>
-                    <td style={{ textAlign: 'center', color: 'var(--text-sub)' }}>{idx + 1}</td>
-                    <td style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      <div className="fw-600" style={{ color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.variant}</div>
-                      {p.detail && <div style={{ fontSize: 11, color: 'var(--text-sub)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.detail}</div>}
+                    <td style={{ textAlign: 'center', color: 'var(--slate-400)', fontSize: '12px' }} className="tabular-nums">{idx + 1}</td>
+                    <td>
+                      <div className="fw-700" style={{ color: 'var(--slate-900)', fontSize: '13px' }}>{p.variant}</div>
+                      {p.detail && <div style={{ fontSize: 11, color: 'var(--slate-500)' }}>{p.detail}</div>}
                     </td>
                     <td><span className="badge badge-blue">{p.category}</span></td>
-                    <td style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.subcategory || '-'}</td>
-                    <td style={{ textAlign: 'center' }}>
-                      <span className="text-gold fw-600">{displayQty} pc{displayQty !== 1 ? 's' : ''}</span>
+                    <td style={{ color: 'var(--slate-600)' }}>{p.subcategory || '-'}</td>
+                    <td style={{ textAlign: 'center' }} className="tabular-nums">
+                      <span className="fw-700" style={{ color: 'var(--slate-900)' }}>{displayQty} pc{displayQty !== 1 ? 's' : ''}</span>
                     </td>
-                    <td style={{ textAlign: 'right' }} className="fw-700 text-gold">
+                    <td style={{ textAlign: 'right' }} className="fw-700 tabular-nums text-gold">
                       {totalWt > 0 ? `${totalWt.toFixed(3)}g` : '0.000g'}
                     </td>
                     {role === 'admin' && (
                       <td style={{ textAlign: 'center' }}>
                         <button
-                          className="btn btn-danger-ghost"
-                          onClick={() => onDelete && onDelete(p.id)}
+                          className="btn-danger-ghost"
+                          onClick={() => {
+                            if (confirm(`"${p.variant}" இருப்பை நிரந்தரமாக நீக்க விரும்புகிறீர்களா?`)) {
+                              onDelete && onDelete(p.id)
+                            }
+                          }}
                           title="நீக்கு (Delete)"
-                          style={{ padding: '4px' }}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={14} />
                         </button>
                       </td>
                     )}
@@ -115,7 +120,11 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
                 )
               })}
               {filtered.length === 0 && (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: 36, color: 'var(--text-sub)' }}>பொருட்கள் எதுவும் இல்லை</td></tr>
+                <tr>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: 40, color: 'var(--slate-500)' }}>
+                    தேடலுக்குரிய பொருட்கள் எதுவும் இருப்பில் இல்லை
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -131,40 +140,43 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
 
           return (
             <div key={p.id || idx} className="mobile-item-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                <div style={{ flex: 1, paddingRight: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-                    <span style={{ fontSize: '11px', color: 'var(--text-sub)', fontWeight: 700 }}>#{idx + 1}</span>
-                    <span className="fw-700" style={{ fontSize: '15px', color: 'var(--text-main)' }}>{p.variant}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                <div style={{ flex: 1, paddingRight: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--slate-400)', fontWeight: 700 }} className="tabular-nums">#{idx + 1}</span>
+                    <span className="fw-700" style={{ fontSize: '14px', color: 'var(--slate-900)' }}>{p.variant}</span>
                     <span className="badge badge-blue">{p.category}</span>
                   </div>
                   {(p.subcategory || p.detail) && (
-                    <div style={{ fontSize: '12px', color: 'var(--text-sub)' }}>
+                    <div style={{ fontSize: '11.5px', color: 'var(--slate-500)', marginTop: 2 }}>
                       {p.subcategory} {p.detail ? `• ${p.detail}` : ''}
                     </div>
                   )}
                 </div>
                 {role === 'admin' && (
                   <button
-                    className="btn btn-danger-ghost"
-                    onClick={() => onDelete && onDelete(p.id)}
+                    className="btn-danger-ghost"
+                    onClick={() => {
+                      if (confirm(`"${p.variant}" இருப்பை நிரந்தரமாக நீக்க விரும்புகிறீர்களா?`)) {
+                        onDelete && onDelete(p.id)
+                      }
+                    }}
                     title="நீக்கு"
-                    style={{ padding: '4px 8px', height: '28px' }}
                   >
                     <Trash2 size={14} />
                   </button>
                 )}
               </div>
 
-              {/* 2-Metric Highlight */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, background: 'rgba(26, 61, 99, 0.05)', padding: '8px 10px', borderRadius: 8 }}>
+              {/* Metric Row */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, background: 'var(--slate-50)', padding: '6px 10px', borderRadius: 4, marginTop: 6 }}>
                 <div>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-sub)' }}>அளவு (Stock Qty)</div>
-                  <div className="fw-700" style={{ fontSize: '13px', color: 'var(--text-main)' }}>{displayQty} pc{displayQty !== 1 ? 's' : ''}</div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--slate-500)' }}>கையிருப்பு அளவு</div>
+                  <div className="fw-700 tabular-nums" style={{ fontSize: '12.5px', color: 'var(--slate-900)' }}>{displayQty} pc{displayQty !== 1 ? 's' : ''}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '10.5px', color: 'var(--text-sub)' }}>மொத்த எடை (Weight)</div>
-                  <div className="fw-700 text-gold" style={{ fontSize: '13px' }}>{totalWt > 0 ? `${totalWt.toFixed(3)}g` : '0.000g'}</div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--slate-500)' }}>மொத்த எடை</div>
+                  <div className="fw-700 tabular-nums text-gold" style={{ fontSize: '12.5px' }}>{totalWt > 0 ? `${totalWt.toFixed(3)}g` : '0.000g'}</div>
                 </div>
               </div>
             </div>
@@ -172,8 +184,8 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
         })}
 
         {filtered.length === 0 && (
-          <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--text-sub)' }}>
-            <Package size={28} opacity={0.3} style={{ margin: '0 auto 8px' }} />
+          <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--slate-500)' }}>
+            <Package size={26} opacity={0.3} style={{ margin: '0 auto 6px' }} />
             <div>பொருட்கள் எதுவும் இல்லை</div>
           </div>
         )}

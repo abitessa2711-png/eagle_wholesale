@@ -127,7 +127,7 @@ const AddStock = ({ onAddProduct }) => {
                 onChange={e => setFormData({ ...formData, category: e.target.value, subcategory: '', variant: '', detail: '', weight: '', quantity: '1' })} 
                 required
               >
-                <option value="">— பிரிவு தேர்வு செய்க —</option>
+                <option value="">பிரிவு தேர்வு செய்க</option>
                 {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
@@ -141,7 +141,7 @@ const AddStock = ({ onAddProduct }) => {
                   disabled={!formData.category}
                   required
                 >
-                  <option value="">— துணைப்பிரிவு —</option>
+                  <option value="">துணைப்பிரிவு தேர்வு</option>
                   {availableSubs.map(s => <option key={s} value={s}>{s}</option>)}
                   <option value="__other__">+ புதிய துணைப்பிரிவு (Custom)...</option>
                 </select>
@@ -185,7 +185,7 @@ const AddStock = ({ onAddProduct }) => {
                   disabled={!formData.subcategory}
                   required
                 >
-                  <option value="">— மாடல் / அளவு தேர்வு —</option>
+                  <option value="">மாடல் / அளவு தேர்வு</option>
                   {availableVariants.map(v => <option key={v} value={v}>{v}</option>)}
                   <option value="__other__">+ புதிய மாடல் (Custom)...</option>
                 </select>
@@ -211,7 +211,7 @@ const AddStock = ({ onAddProduct }) => {
                   value={formData.detail} 
                   onChange={e => setFormData({ ...formData, detail: e.target.value })}
                 >
-                  <option value="">— முத்து / விவரம் —</option>
+                  <option value="">முத்து / விவரம் தேர்வு</option>
                   {availableDetails.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               ) : (
@@ -285,9 +285,9 @@ const AddStock = ({ onAddProduct }) => {
         </form>
       </div>
       
-      <div style={{ marginTop: 12, background: 'rgba(229,184,105,0.06)', border: '1px dashed var(--gold)', padding: '10px 14px', borderRadius: 10 }}>
-        <p style={{ fontSize: '11.5px', color: 'var(--text-sub)', textAlign: 'center', margin: 0, lineHeight: 1.4 }}>
-          💡 <strong>ஹோல்சேல் முறை:</strong> இங்கு உள்ளிடும் எடை என்பது மொத்த எண்ணிக்கைக்கான மொத்த எடை (Total Batch Weight) ஆகும். (உதாரணம்: 20 கொலுசுக்கு மொத்த எடை 600g அல்லது 1 ரோலுக்கு 500g).
+      <div style={{ marginTop: 12, background: 'rgba(217, 119, 6, 0.06)', border: '1px solid #D97706', padding: '10px 14px', borderRadius: 6 }}>
+        <p style={{ fontSize: '12px', color: 'var(--text-sub)', textAlign: 'center', margin: 0, lineHeight: 1.4 }}>
+          <strong>ஹோல்சேல் முறை:</strong> இங்கு உள்ளிடும் எடை என்பது மொத்த எண்ணிக்கைக்கான மொத்த எடை (Total Batch Weight) ஆகும். (உதாரணம்: 20 கொலுசுக்கு மொத்த எடை 600g அல்லது 1 ரோலுக்கு 500g).
         </p>
       </div>
     </div>

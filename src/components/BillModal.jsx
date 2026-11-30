@@ -12,6 +12,7 @@ const BillModal = ({ bill, onClose }) => {
   const [silverRate, setSilverRate] = useState(bill.silverRate || settlement.silverRate || '')
 
   // Calculate live totals in case silver rate is edited on the preview screen
+  const totalSaleQty   = items.reduce((s, i) => s + (i.quantity || 1), 0)
   const totalSaleGwt   = items.reduce((s, i) => s + (i.gWt || i.totalWeight || 0), 0)
   const totalSaleTcwt  = items.reduce((s, i) => s + (i.tcWt || 0), 0)
   const totalSaleNett  = items.reduce((s, i) => s + (i.nettWt || 0), 0)
@@ -23,19 +24,24 @@ const BillModal = ({ bill, onClose }) => {
   const totalKachaNett = kachaItems.reduce((s, k) => s + (k.nettWt || 0), 0)
   const totalKachaPure = kachaItems.reduce((s, k) => s + (k.pureWt || 0), 0)
 
-  const netPureBalance = parseFloat((totalSalePure - totalKachaPure).toFixed(3))
-  const parsedRate     = parseFloat(silverRate) || 0
+  const prevPureBal    = parseFloat(settlement.prevPureBal || 0)
+  const prevCashBal    = parseFloat(settlement.prevCashBal || 0)
+
+  const totalInwardPure = parseFloat((prevPureBal + totalKachaPure).toFixed(3))
+  const netPureBalance  = parseFloat((totalInwardPure - totalSalePure).toFixed(3))
+  const netCashBalance  = Math.round(prevCashBal - totalSaleMc)
+  const parsedRate      = parseFloat(silverRate) || 0
 
   let netSettlementAmount = 0
-  let isCustomerPaying = true
+  let isCustomerPaying = netPureBalance <= 0
 
-  if (netPureBalance >= 0) {
+  if (netPureBalance < 0) {
     isCustomerPaying = true
-    netSettlementAmount = Math.round((netPureBalance * parsedRate) + totalSaleMc)
+    netSettlementAmount = Math.round((Math.abs(netPureBalance) * parsedRate) + Math.abs(netCashBalance))
   } else {
     isCustomerPaying = false
-    const metalRefundValue = Math.abs(netPureBalance) * parsedRate
-    netSettlementAmount = Math.max(0, Math.round(metalRefundValue - totalSaleMc))
+    const metalRefund = netPureBalance * parsedRate
+    netSettlementAmount = Math.max(0, Math.round(metalRefund + netCashBalance))
   }
 
   const handlePrint = () => {
@@ -118,7 +124,7 @@ const BillModal = ({ bill, onClose }) => {
         
         {/* Header Action Bar */}
         <div style={{ padding: '12px 18px', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
-          <h3 style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', fontFamily: 'Outfit, sans-serif', margin: 0 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', margin: 0 }}>
             எஸ்டிமேட் பில் பார்வை (ESTIMATE Bill Preview)
           </h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -293,29 +299,37 @@ const BillModal = ({ bill, onClose }) => {
             {/* ── SECTION 3: SUMMARY & SETTLEMENT BALANCE ─────────────────── */}
             <div style={{ borderTop: '2px dashed #000000', paddingTop: 8, fontSize: '11px', lineHeight: 1.5 }}>
               {/* Slip Style Balance Line */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Courier New, monospace', fontWeight: 'bold', fontSize: '12px', borderBottom: '1px solid #000000', paddingBottom: 4, marginBottom: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Courier New, monospace', fontWeight: 'bold', fontSize: '11.5px', borderBottom: '1px solid #000000', paddingBottom: 4, marginBottom: 6 }}>
                 <span>
-                  Pure: {totalSalePure.toFixed(3)} - Kacha Pure: {totalKachaPure.toFixed(3)}
+                  Pure: {totalSalePure.toFixed(3)} - Sold: 0.000 Met Bal: {totalSalePure.toFixed(3)}
                 </span>
                 <span>
-                  Net Met Bal: <strong>{netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)} g Pure</strong>
+                  Ref : {totalSaleGwt > 0 ? totalSaleGwt.toFixed(2) : totalKachaGwt.toFixed(2)} MT BAL SELF
                 </span>
+              </div>
+
+              {/* Exact Eagle Silvers Wholesale Ledger Equation */}
+              <div style={{ fontFamily: 'Courier New, monospace', fontSize: '11px', fontWeight: 'bold', background: '#F8FAFC', padding: '6px 8px', border: '1px solid #333333', marginBottom: 8 }}>
+                <div>*. {totalInwardPure.toFixed(3)} - {totalSalePure.toFixed(3)} = {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)} (Net Metal Bal)</div>
+                <div>**. {prevCashBal} - {totalSaleMc} = {netCashBalance} (Net MC/Cash Bal)</div>
+                <div>Rate Cut : {parsedRate > 0 ? parsedRate : '0'}</div>
               </div>
 
               {/* Financial Calculation Breakdown */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 12, alignItems: 'center' }}>
                 <div>
-                  <div>• வாங்கிய பியூர் வெள்ளி: <strong>{totalSalePure.toFixed(3)}g</strong></div>
-                  <div>• கழிக்கப்பட்ட கச்சா பியூர்: <strong>- {totalKachaPure.toFixed(3)}g</strong></div>
-                  <div>• நிகர பியூர் வெள்ளி இருப்பு (Net Metal Bal): <strong>{netPureBalance.toFixed(3)}g Pure</strong></div>
+                  <div>• புதிய பியூர் வெள்ளி: <strong>{totalSalePure.toFixed(3)}g</strong></div>
+                  {totalKachaPure > 0 && <div>• கழிக்கப்பட்ட கச்சா பியூர்: <strong>- {totalKachaPure.toFixed(3)}g</strong></div>}
+                  {prevPureBal > 0 && <div>• முந்தைய பியூர் இருப்பு: <strong>+ {prevPureBal.toFixed(3)}g</strong></div>}
+                  <div>• நிகர பியூர் வெள்ளி இருப்பு: <strong>{netPureBalance.toFixed(3)}g Pure</strong></div>
+                  <div>• கூலி (M.C): <strong>₹{totalSaleMc.toLocaleString('en-IN')}</strong></div>
                   {parsedRate > 0 && (
-                    <div>• வெள்ளி விலை: <strong>₹{parsedRate}/g</strong> (மதிப்பு: ₹{Math.round(Math.abs(netPureBalance) * parsedRate).toLocaleString('en-IN')})</div>
+                    <div>• வெள்ளி விலை: <strong>₹{parsedRate}/g</strong></div>
                   )}
-                  <div>• கூலி (M.C): <strong>₹{totalSaleMc.toLocaleString('en-IN')}</strong> (₹10/g on Nett Wt)</div>
                 </div>
 
                 {/* Final Net Amount Highlight Box */}
-                <div style={{ border: '2px solid #000000', padding: '8px 12px', textAlign: 'center', background: '#F8FAFC' }}>
+                <div style={{ border: '2px solid #000000', padding: '8px 12px', textAlign: 'center', background: '#FFFFFF' }}>
                   <div style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase' }}>
                     {isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது (Net To Pay)' : 'கடை தரவேண்டியது (Shop Refund)'}
                   </div>
@@ -323,7 +337,9 @@ const BillModal = ({ bill, onClose }) => {
                     ₹{netSettlementAmount.toLocaleString('en-IN')}
                   </div>
                   <div style={{ fontSize: '9.5px', fontWeight: 700 }}>
-                    {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}g Pure + M.C` : `${netPureBalance.toFixed(3)}g Pure Refund`}
+                    {netPureBalance < 0 
+                      ? `${Math.abs(netPureBalance).toFixed(3)}g Pure + M.C` 
+                      : `Surplus: +${netPureBalance.toFixed(3)}g Pure`}
                   </div>
                 </div>
               </div>
