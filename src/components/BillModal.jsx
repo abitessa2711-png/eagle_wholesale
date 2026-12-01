@@ -200,6 +200,8 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
       <html>
         <head>
           <title>Eagle Silvers Estimate - ${displayBillNo}</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
           <style>
             @page {
               size: A4 portrait;
@@ -209,9 +211,10 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               margin: 0;
               padding: 0;
               background: #FFFFFF !important;
-              font-family: 'Noto Sans Tamil', 'Segoe UI', Arial, sans-serif;
+              font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', 'Nirmala UI', 'Segoe UI', Arial, sans-serif;
               color: #000000 !important;
-              font-weight: 700;
+              font-weight: 800;
+              -webkit-text-stroke: 0.18px currentColor;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
@@ -224,25 +227,26 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             table {
               width: 100%;
               border-collapse: collapse;
-              font-size: 12.5px;
+              font-size: 13.5px;
               color: #000000;
-              font-weight: 700;
+              font-weight: 800;
             }
             th, td {
               border: 1.5px solid #000000;
               padding: 5px 6px;
               color: #000000;
+              font-weight: 800;
             }
             th {
               background: #E2E8F0 !important;
               font-weight: 900;
               text-align: center;
-              font-size: 12px;
+              font-size: 13px;
             }
             .text-left { text-align: left; }
             .text-right { text-align: right; }
             .text-center { text-align: center; }
-            .fw-bold { font-weight: 800; }
+            .fw-bold { font-weight: 900; }
           </style>
         </head>
         <body>
@@ -252,10 +256,19 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
     `)
     doc.close()
 
-    setTimeout(() => {
+    const triggerPrint = () => {
       iframe.contentWindow.focus()
       iframe.contentWindow.print()
-    }, 250)
+    }
+
+    const fontsReady = doc.fonts?.ready
+    if (fontsReady) {
+      Promise.race([fontsReady, new Promise(r => setTimeout(r, 600))]).then(() => {
+        setTimeout(triggerPrint, 120)
+      })
+    } else {
+      setTimeout(triggerPrint, 350)
+    }
   }
 
   return (
@@ -401,7 +414,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
           </div>
         )}
 
-        {/* Printable Document Container — High-Contrast Dark Bill */}
+        {/* Printable Document Container — High-Contrast Extra-Dark Print Bill */}
         <div style={{ padding: '14px', background: '#FFFFFF' }}>
           <div
             id="printable-estimate-bill"
@@ -410,9 +423,9 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               background: '#FFFFFF',
               color: '#000000',
               padding: '14px',
-              border: '2px solid #000000',
+              border: '2.5px solid #000000',
               boxSizing: 'border-box',
-              fontWeight: 700
+              fontWeight: 800
             }}
           >
 
@@ -421,33 +434,33 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <EagleLogo size={46} />
                 <div>
-                  <h1 style={{ fontSize: '23px', fontWeight: 900, color: '#8B1E24', margin: 0, lineHeight: 1.15, letterSpacing: '0.5px' }}>
+                  <h1 style={{ fontSize: '24px', fontWeight: 900, color: '#6B0F14', margin: 0, lineHeight: 1.15, letterSpacing: '0.5px' }}>
                     ஈகிள் சில்வர்ஸ் • EAGLE SILVERS
                   </h1>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#0F2942', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#0A1E36', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
                     Wholesale Jewellery • சிவகாசி (EAG)
                   </div>
-                  <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#000000', marginTop: 2 }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#000000', marginTop: 2 }}>
                     8 - வடக்கு ரத வீதி, டவுன் போலீஸ் ஸ்டேஷன் ரோடு, சிவகாசி.
                   </div>
                 </div>
               </div>
 
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '1px', border: '2px solid #0F2942', color: '#0F2942', padding: '3px 12px', display: 'inline-block' }}>
+                <div style={{ fontSize: '19px', fontWeight: 900, letterSpacing: '1px', border: '2.5px solid #0A1E36', color: '#0A1E36', padding: '3px 12px', display: 'inline-block' }}>
                   ESTIMATE
                 </div>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#000000', marginTop: 5 }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#000000', marginTop: 5 }}>
                   Mob: +91 81480 03454, 73391 60876
                 </div>
               </div>
             </div>
 
             {/* Bill Info & Customer Details */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '13px', fontWeight: 800, color: '#000000', borderBottom: '1.5px solid #000000', paddingBottom: 7, marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '14px', fontWeight: 900, color: '#000000', borderBottom: '2px solid #000000', paddingBottom: 7, marginBottom: 10 }}>
               <div>
                 வாடிக்கையாளர் (Customer): <span style={{ textDecoration: 'underline', fontWeight: 900 }}>{displayCustomer}</span>
-                {bill.mobile && <span style={{ marginLeft: 8, fontWeight: 800 }}>({bill.mobile})</span>}
+                {bill.mobile && <span style={{ marginLeft: 8, fontWeight: 900 }}>({bill.mobile})</span>}
               </div>
               <div>
                 Bill No: <strong style={{ fontWeight: 900 }}>{displayBillNo}</strong> &nbsp;|&nbsp;
@@ -464,11 +477,11 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 background: '#F8FAFC',
-                border: '1.5px solid #000000',
+                border: '2px solid #000000',
                 padding: '6px 10px',
                 marginBottom: 10,
-                fontSize: '12.5px',
-                fontWeight: 800,
+                fontSize: '13.5px',
+                fontWeight: 900,
                 color: '#000000'
               }}>
                 <span>இன்றைய விலை விபரம் (Today&apos;s Metal Rates):</span>
@@ -486,11 +499,11 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             {/* ── SECTION 1: KACHA (OLD SILVER) DETAILS (If Present) ───────── */}
             {kachaItems.length > 0 && (
               <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
+                <div style={{ fontSize: '14px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
                   [1] கச்சா / பழைய நகை வரவு (KACHA Valuation):
                 </div>
                 <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', color: '#000000', fontWeight: 700 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
                     <thead>
                       <tr style={{ background: '#E2E8F0' }}>
                         <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Sl</th>
@@ -507,27 +520,27 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                     <tbody>
                       {kachaItems.map((k, idx) => (
                         <tr key={idx}>
-                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{idx + 1}</td>
-                          <td style={{ textAlign: 'left', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{k.itemName || 'KACHA'}</td>
-                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.gWt || 0).toFixed(3)}</td>
-                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{k.cNo || 0}</td>
-                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.cWt || 0).toFixed(3)}</td>
-                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.tcWt || 0).toFixed(3)}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.nettWt || 0).toFixed(3)}</td>
-                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.touch || 0).toFixed(2)}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.pureWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{idx + 1}</td>
+                          <td style={{ textAlign: 'left', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{k.itemName || 'KACHA'}</td>
+                          <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(k.gWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{k.cNo || 0}</td>
+                          <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(k.cWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(k.tcWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.nettWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(k.touch || 0).toFixed(2)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.pureWt || 0).toFixed(3)}</td>
                         </tr>
                       ))}
                       {/* Kacha Subtotal Row */}
                       <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
-                        <td colSpan="2" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>மொத்த கச்சா (Kacha Total):</td>
-                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaGwt.toFixed(3)}</td>
-                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaTcwt.toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaNett.toFixed(3)}</td>
-                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                        <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaPure.toFixed(3)}</td>
+                        <td colSpan="2" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>மொத்த கச்சா (Kacha Total):</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalKachaGwt.toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalKachaTcwt.toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalKachaNett.toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                        <td style={{ textAlign: 'right', fontSize: '14px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalKachaPure.toFixed(3)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -537,11 +550,11 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
 
             {/* ── SECTION 2: NEW ITEMS PURCHASED ─────────────────────────── */}
             <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
+              <div style={{ fontSize: '14px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
                 [2] விற்பனைப் பொருட்கள் (Items Purchased):
               </div>
               <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', color: '#000000', fontWeight: 700 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
                   <thead>
                     <tr style={{ background: '#E2E8F0' }}>
                       <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Sl</th>
@@ -560,32 +573,32 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                   <tbody>
                     {items.map((i, idx) => (
                       <tr key={idx}>
-                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{idx + 1}</td>
-                        <td style={{ textAlign: 'left', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{idx + 1}</td>
+                        <td style={{ textAlign: 'left', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>
                           {i.itemName || i.variant}
                         </td>
-                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.quantity || 1}</td>
-                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.cNo || 0}</td>
-                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.cWt || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.tcWt || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.nettWt ?? i.weight ?? 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.touch || 0).toFixed(2)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.pureWt || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.mc ?? i.total ?? i.totalAmount ?? 0}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{i.quantity || 1}</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{i.cNo || 0}</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(i.cWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(i.tcWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.nettWt ?? i.weight ?? 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 800 }}>{parseFloat(i.touch || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.pureWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{i.mc ?? i.total ?? i.totalAmount ?? 0}</td>
                       </tr>
                     ))}
                     {/* Sale Subtotal Row */}
                     <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
-                      <td colSpan="3" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>மொத்த விற்பனை (Sale Total):</td>
-                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleGwt.toFixed(3)}</td>
-                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleTcwt.toFixed(3)}</td>
-                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleNett.toFixed(3)}</td>
-                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
-                      <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSalePure.toFixed(3)}</td>
-                      <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>₹{totalSaleMc}</td>
+                      <td colSpan="3" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>மொத்த விற்பனை (Sale Total):</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalSaleGwt.toFixed(3)}</td>
+                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalSaleTcwt.toFixed(3)}</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalSaleNett.toFixed(3)}</td>
+                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
+                      <td style={{ textAlign: 'right', fontSize: '14px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalSalePure.toFixed(3)}</td>
+                      <td style={{ textAlign: 'right', fontSize: '14px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>₹{totalSaleMc}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -593,9 +606,9 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             </div>
 
             {/* ── SECTION 3: SUMMARY & SETTLEMENT BALANCE ─────────────────── */}
-            <div style={{ borderTop: '2px dashed #000000', paddingTop: 10, fontSize: '12.5px', lineHeight: 1.55, color: '#000000' }}>
+            <div style={{ borderTop: '2.5px dashed #000000', paddingTop: 10, fontSize: '13.5px', lineHeight: 1.55, color: '#000000', fontWeight: 800 }}>
               {/* Slip Style Balance Line */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontFamily: 'Courier New, monospace', fontWeight: 900, fontSize: '13px', borderBottom: '1.5px solid #000000', paddingBottom: 5, marginBottom: 8, color: '#000000' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontWeight: 900, fontSize: '13.5px', borderBottom: '2px solid #000000', paddingBottom: 5, marginBottom: 8, color: '#000000' }}>
                 <span>
                   Pure: {totalSalePure.toFixed(3)} - Sold: 0.000 Met Bal: {totalSalePure.toFixed(3)}
                 </span>
@@ -605,7 +618,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               </div>
 
               {/* Exact Eagle Silvers Wholesale Ledger Equation */}
-              <div style={{ fontFamily: 'Courier New, monospace', fontSize: '12.5px', fontWeight: 900, background: '#F8FAFC', padding: '8px 10px', border: '1.5px solid #000000', marginBottom: 10, color: '#000000' }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, background: '#F8FAFC', padding: '8px 10px', border: '2px solid #000000', marginBottom: 10, color: '#000000' }}>
                 <div>*. {totalInwardPure.toFixed(3)} - {totalSalePure.toFixed(3)} = {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)} (Net Metal Bal)</div>
                 <div>**. {prevCashBal} - {totalSaleMc} = {netCashBalance} (Net MC/Cash Bal)</div>
                 <div>
@@ -616,7 +629,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
 
               {/* Financial Calculation Breakdown */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'center' }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#000000' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#000000' }}>
                   <div>• புதிய பியூர் வெள்ளி: <strong style={{ fontWeight: 900 }}>{totalSalePure.toFixed(3)}g</strong></div>
                   {totalKachaPure > 0 && <div>• கழிக்கப்பட்ட கச்சா பியூர்: <strong style={{ fontWeight: 900 }}>- {totalKachaPure.toFixed(3)}g</strong></div>}
                   {prevPureBal > 0 && <div>• முந்தைய பியூர் இருப்பு: <strong style={{ fontWeight: 900 }}>+ {prevPureBal.toFixed(3)}g</strong></div>}
@@ -631,14 +644,14 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 </div>
 
                 {/* Final Net Amount Highlight Box */}
-                <div style={{ border: '2.5px solid #000000', padding: '10px 14px', textAlign: 'center', background: '#FFFFFF', color: '#000000' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', color: '#000000' }}>
+                <div style={{ border: '3px solid #000000', padding: '10px 14px', textAlign: 'center', background: '#FFFFFF', color: '#000000' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', color: '#000000' }}>
                     {isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது (Net To Pay)' : 'கடை தரவேண்டியது (Shop Refund)'}
                   </div>
-                  <div style={{ fontSize: '23px', fontWeight: 900, margin: '3px 0', color: '#000000' }}>
+                  <div style={{ fontSize: '25px', fontWeight: 900, margin: '3px 0', color: '#000000' }}>
                     ₹{netSettlementAmount.toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#000000' }}>
+                  <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#000000' }}>
                     {netPureBalance < 0
                       ? `${Math.abs(netPureBalance).toFixed(3)}g Pure + M.C`
                       : `Surplus: +${netPureBalance.toFixed(3)}g Pure`}
@@ -648,9 +661,9 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             </div>
 
             {/* Footer Disclaimer */}
-            <div style={{ marginTop: 12, paddingTop: 7, borderTop: '1.5px solid #000000', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '10.5px', fontWeight: 700, color: '#000000' }}>
+            <div style={{ marginTop: 12, paddingTop: 7, borderTop: '2px solid #000000', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '11.5px', fontWeight: 800, color: '#000000' }}>
               <div>* கணக்கீட்டுச் சரிபார்ப்புக்கான எஸ்டிமேட் மட்டுமே (For Estimate / Valuation Purpose Only).</div>
-              <div style={{ fontWeight: 900, color: '#8B1E24' }}>For EAGLE SILVERS</div>
+              <div style={{ fontWeight: 900, color: '#6B0F14' }}>For EAGLE SILVERS</div>
             </div>
 
           </div>
