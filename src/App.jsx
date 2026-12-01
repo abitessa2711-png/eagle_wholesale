@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Login          from './components/Login'
 import Signup         from './components/Signup'
 import Sidebar        from './components/Sidebar'
@@ -8,7 +8,7 @@ import SellDashboard  from './components/SellDashboard'
 import Dashboard      from './components/Dashboard'
 import SoldItems      from './components/SoldItems'
 import StockDashboard from './components/StockDashboard'
-import { fetchSupabaseData, insertSupabaseRecord, updateSupabaseRecord, deleteSupabaseRecord } from './supabaseClient'
+import { fetchSupabaseData, insertSupabaseRecord, updateSupabaseRecord, deleteSupabaseRecord, upsertSupabaseRecords, syncHealth } from './supabaseClient'
 
 export default function App() {
   // ── Auth (Always require Login when opening the website) ───────────────────
@@ -16,6 +16,7 @@ export default function App() {
   const [showSignup, setShowSignup]     = useState(false)
   const [activeTab, setActiveTab]       = useState('dashboard')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const syncInProgressRef = useRef(false)
 
   // ── Data Stores ────────────────────────────────────────────────────────────
   const [products, setProducts]   = useState(() => {
@@ -37,23 +38,99 @@ export default function App() {
   })
 
   // ── 100% Real-Time Cloud Synchronization (Phone & Laptop Multi-Device Sync) ──
+  const [syncState, setSyncState] = useState({ status: 'syncing', error: null, lastSync: null })
+  const writesInFlightRef = useRef(0)   // number of cloud writes currently running
+  const writeEpochRef = useRef(0)       // bumps on every write start/end (detects stale cloud snapshots)
+
+  // Wraps every data-changing action so background sync never overwrites it with a stale snapshot,
+  // and the user is told if the change could not be saved to the cloud.
+  const withWrite = async (fn) => {
+    writesInFlightRef.current += 1
+    writeEpochRef.current += 1
+    syncHealth.lastError = null
+    try {
+      const result = await fn()
+      if (syncHealth.lastError) {
+        alert('⚠️ இணைய இணைப்பு / Cloud பிழை: மாற்றம் Cloud-ல் சேமிக்கப்படவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.')
+      }
+      return result
+    } finally {
+      writesInFlightRef.current -= 1
+      writeEpochRef.current += 1
+    }
+  }
+
   const syncFromCloud = useCallback(async () => {
+    if (syncInProgressRef.current || writesInFlightRef.current > 0) return
+    syncInProgressRef.current = true
+    const epoch = writeEpochRef.current
+
     try {
       const [dbProducts, dbSales] = await Promise.all([
         fetchSupabaseData('products'),
         fetchSupabaseData('sales')
       ])
 
-      if (Array.isArray(dbProducts)) {
-        setProducts(dbProducts)
-        localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(dbProducts))
+      if (!Array.isArray(dbProducts) || !Array.isArray(dbSales)) {
+        setSyncState(s => ({ ...s, status: 'error', error: syncHealth.lastError || 'Cloud unreachable' }))
+        return
       }
-      if (Array.isArray(dbSales)) {
-        setSoldItems(dbSales)
-        localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(dbSales))
+
+      const syncTable = async (table, cacheKey, cloudRows, setRows) => {
+        let rows = cloudRows
+
+        // One-time migration: the first time this device syncs, upload anything that only
+        // exists in this browser's local cache. After that the cloud is the single source of
+        // truth, so items deleted on another device can never be re-uploaded ("resurrected").
+        const migratedKey = `${cacheKey}_cloud_migrated`
+        if (!localStorage.getItem(migratedKey)) {
+          let localRows = []
+          try {
+            const cached = localStorage.getItem(cacheKey)
+            localRows = cached ? JSON.parse(cached) : []
+          } catch {
+            localRows = []
+          }
+
+          const cloudIds = new Set(rows.map(row => String(row.id)))
+          const localOnlyRows = Array.isArray(localRows)
+            ? localRows.filter(row => row && row.id !== undefined && !cloudIds.has(String(row.id)))
+            : []
+
+          if (localOnlyRows.length > 0) {
+            const upload = await upsertSupabaseRecords(table, localOnlyRows)
+            if (upload === null) return false   // retry on next sync, keep local cache untouched
+
+            const refreshedRows = await fetchSupabaseData(table)
+            if (!Array.isArray(refreshedRows)) return false
+            rows = refreshedRows
+          }
+          localStorage.setItem(migratedKey, '1')
+        }
+
+        // A write started while we were fetching -> this snapshot may be stale, skip it
+        if (writeEpochRef.current !== epoch) return true
+
+        setRows(rows)
+        localStorage.setItem(cacheKey, JSON.stringify(rows))
+        return true
+      }
+
+      const results = await Promise.all([
+        syncTable('products', 'eagle_wholesale_production_v2_products', dbProducts, setProducts),
+        syncTable('sales', 'eagle_wholesale_production_v2_sales', dbSales, setSoldItems)
+      ])
+
+      if (results.every(Boolean)) {
+        setSyncState({ status: 'ok', error: null, lastSync: new Date() })
+      } else {
+        setSyncState(s => ({ ...s, status: 'error', error: syncHealth.lastError || 'Sync failed' }))
       }
     } catch (err) {
       console.warn('Realtime sync exception:', err)
+      setSyncState(s => ({ ...s, status: 'error', error: err.message }))
+    } finally {
+      syncInProgressRef.current = false
     }
   }, [])
 
@@ -61,10 +138,10 @@ export default function App() {
     // Initial fetch on mount
     syncFromCloud()
 
-    // Real-time synchronization every 1.5 seconds across all open devices
-    const interval = setInterval(syncFromCloud, 1500)
+    // Real-time synchronization every 5 seconds across all open devices
+    const interval = setInterval(syncFromCloud, 5000)
 
-    // Immediate sync on window focus and visibility change
+    // Immediate sync on window focus, tab visibility and when the network comes back
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         syncFromCloud()
@@ -72,12 +149,14 @@ export default function App() {
     }
 
     window.addEventListener('focus', syncFromCloud)
-    window.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('online', syncFromCloud)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       clearInterval(interval)
       window.removeEventListener('focus', syncFromCloud)
-      window.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('online', syncFromCloud)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [syncFromCloud])
 
@@ -143,7 +222,7 @@ export default function App() {
   }
 
   // ── Stock Add (with Universal Real-Time Database Auto-Merge) ───────────────
-  const addProduct = async (newProduct) => {
+  const addProduct = (newProduct) => withWrite(async () => {
     const totalWeight = parseFloat(newProduct.weight || 0)
     const qty = parseInt(newProduct.quantity || 1)
     const cat = (newProduct.category || '').trim()
@@ -203,17 +282,17 @@ export default function App() {
       localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updated))
       await insertSupabaseRecord('products', newEntry)
     }
-  }
+  })
 
-  const deleteProduct = async (id) => {
+  const deleteProduct = (id) => withWrite(async () => {
     const updated = products.filter(p => String(p.id) !== String(id))
     setProducts(updated)
     localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updated))
     await deleteSupabaseRecord('products', id)
-  }
+  })
 
   // ── Sale Delete (with Instant Automatic Stock Restoration to Inventory) ───
-  const deleteSale = async (identifier) => {
+  const deleteSale = (identifier) => withWrite(async () => {
     // 1. Locate sale by id or billId
     const sale = soldItems.find(s => 
       String(s.id) === String(identifier) || 
@@ -262,7 +341,7 @@ export default function App() {
       updatedProducts[existingIdx] = updatedProd
 
       // Background cloud update
-      updateSupabaseRecord('products', existing.id, { quantity: updatedQty, weight: updatedWeight }).catch(console.warn)
+      await updateSupabaseRecord('products', existing.id, { quantity: updatedQty, weight: updatedWeight })
     } else {
       // Product not found in active stock -> Re-create it in products
       const newProd = {
@@ -278,7 +357,7 @@ export default function App() {
       updatedProducts = [newProd, ...updatedProducts]
 
       // Background cloud insert
-      insertSupabaseRecord('products', newProd).catch(console.warn)
+      await insertSupabaseRecord('products', newProd)
     }
 
     // Save restored products to state & localStorage
@@ -293,7 +372,7 @@ export default function App() {
     localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(updatedSales))
 
     // Background cloud delete
-    deleteSupabaseRecord('sales', sale.id).catch(console.warn)
+    await deleteSupabaseRecord('sales', sale.id)
 
     return {
       success: true,
@@ -302,10 +381,10 @@ export default function App() {
       restoredWeight: restoreWeight,
       billId: sale.billId
     }
-  }
+  })
 
   // ── Purge / Clear Old Bills in Date Range ──────────────────────────────────
-  const purgeSalesByDateRange = async (startDate, endDate) => {
+  const purgeSalesByDateRange = (startDate, endDate) => withWrite(async () => {
     const start = new Date(startDate)
     start.setHours(0, 0, 0, 0)
     const end = new Date(endDate)
@@ -326,16 +405,16 @@ export default function App() {
 
     // Delete in Supabase in background
     for (const s of salesToDelete) {
-      deleteSupabaseRecord('sales', s.id).catch(console.warn)
+      await deleteSupabaseRecord('sales', s.id)
     }
 
     return {
       deletedCount: salesToDelete.length
     }
-  }
+  })
 
   // ── Professional Wholesale Estimate Sale Processing ────────────────────────
-  const processSale = async (salePayload) => {
+  const processSale = (salePayload) => withWrite(async () => {
     // Support both new object payload and legacy argument shapes
     const isObject = typeof salePayload === 'object' && salePayload !== null && !Array.isArray(salePayload)
     const customerName = isObject ? (salePayload.customerName || 'வாடிக்கையாளர்') : arguments[0]
@@ -432,7 +511,7 @@ export default function App() {
       silverRate,
       settlement
     }
-  }
+  })
 
   // ── Auth gates ─────────────────────────────────────────────────────────────
   if (!user) {
@@ -458,6 +537,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         role={user?.role || 'admin'}
         isOpen={isSidebarOpen}
+        syncState={syncState}
         onClose={() => setIsSidebarOpen(false)}
       />
       <div className="app-content">

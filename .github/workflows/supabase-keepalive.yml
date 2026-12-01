@@ -1,0 +1,30 @@
+name: Supabase keep-alive
+
+# Free Supabase projects are paused after ~1 week of inactivity.
+# This pings the database twice a week so the project never pauses.
+on:
+  schedule:
+    - cron: '0 3 * * 1,4'   # Monday & Thursday, 03:00 UTC
+  workflow_dispatch: {}      # allows manual run from the GitHub Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Supabase (real DB read)
+        env:
+          SUPABASE_URL: https://osurztwmfayhwzfvtgqp.supabase.co
+          # Publishable (anon) key - already public inside the website bundle
+          SUPABASE_KEY: sb_publishable_5cSFBBZwKRPoj8i-yewp6g_TJgWo4lk
+        run: |
+          for table in products sales; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY" \
+              "$SUPABASE_URL/rest/v1/$table?select=id&limit=1")
+            echo "$table -> HTTP $code"
+            if [ "$code" != "200" ]; then
+              echo "Ping failed for $table"
+              exit 1
+            fi
+          done

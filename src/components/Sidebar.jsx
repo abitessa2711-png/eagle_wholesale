@@ -3,7 +3,7 @@ import { LayoutDashboard, Warehouse, PlusCircle, ShoppingBag, History, X } from 
 import EagleLogo from './EagleLogo'
 import { LegalModal } from './LegalModals'
 
-const Sidebar = ({ activeTab, setActiveTab, role = 'admin', isOpen = false, onClose }) => {
+const Sidebar = ({ activeTab, setActiveTab, role = 'admin', isOpen = false, onClose, syncState }) => {
   const [legalModal, setLegalModal] = useState(null)
 
   const navItems = [
@@ -63,10 +63,31 @@ const Sidebar = ({ activeTab, setActiveTab, role = 'admin', isOpen = false, onCl
 
         {/* Footer with Real Sync Indicator & Terms/Privacy */}
         <div className="sidebar-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '11px', color: '#CBD5E1' }}>
-            <span className="online-dot" />
-            <span>Supabase Cloud Sync: Live</span>
-          </div>
+          {(() => {
+            const status = syncState?.status || 'syncing'
+            const color = status === 'ok' ? '#22C55E' : status === 'error' ? '#EF4444' : '#F59E0B'
+            const label = status === 'ok'
+              ? 'Cloud Sync: Live'
+              : status === 'error'
+                ? 'Cloud Sync: இணைப்பு இல்லை'
+                : 'Cloud Sync: இணைக்கிறது…'
+            return (
+              <div title={syncState?.error || ''} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '11px', color: '#CBD5E1' }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block', flexShrink: 0 }} />
+                <span>{label}</span>
+              </div>
+            )
+          })()}
+          {syncState?.status === 'ok' && syncState.lastSync && (
+            <div style={{ fontSize: '10px', color: '#64748B', marginTop: 2 }}>
+              கடைசி sync: {syncState.lastSync.toLocaleTimeString()}
+            </div>
+          )}
+          {syncState?.status === 'error' && (
+            <div style={{ fontSize: '10px', color: '#FCA5A5', marginTop: 2 }}>
+              {syncState.error}
+            </div>
+          )}
           <div style={{ fontSize: '10.5px', color: '#64748B', display: 'flex', gap: 8, marginTop: 4 }}>
             <button
               onClick={() => setLegalModal('terms')}
