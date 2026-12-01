@@ -197,7 +197,7 @@ const SalesReportModal = ({ sales = [], startDate, endDate, onClose }) => {
                     <td className="text-center">{idx + 1}</td>
                     <td className="text-center fw-bold">{item.billId || item.billNo || '-'}</td>
                     <td className="text-center">{new Date(item.date).toLocaleDateString('en-GB')}</td>
-                    <td className="text-left fw-bold">{item.customerName || 'வாடிக்கையாளர்'}</td>
+                    <td className="text-left fw-bold">{item.customerName || 'Walk-in'}</td>
                     <td className="text-left">
                       <strong>{item.variant}</strong>
                       {item.category && <span style={{ fontSize: '9px', color: '#555', marginLeft: 4 }}>({item.category})</span>}

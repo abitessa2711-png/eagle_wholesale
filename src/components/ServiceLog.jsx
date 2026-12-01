@@ -254,7 +254,7 @@ const ServicePrintModal = ({ service, onClose }) => {
               }}>
                 <div>
                   <div style={{ fontSize: '9px', color: '#666' }}>வாடிக்கையாளர் (Customer):</div>
-                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F3D34' }}>{service.customerName || service.notes || 'மாரி'}</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F3D34' }}>{service.customerName || service.notes || 'Walk-in'}</div>
                   {service.mobile && <div style={{ fontSize: '10.5px', color: '#333', fontWeight: 600 }}>Ph: {service.mobile}</div>}
                 </div>
                 <div style={{ textAlign: 'right' }}>

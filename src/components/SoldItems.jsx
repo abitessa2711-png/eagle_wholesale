@@ -36,7 +36,7 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
     setPreviewBill({
       billNo: item.billNo || '',
       billId: item.billId || item.billNo || 'ESW',
-      customerName: item.customerName || 'வாடிக்கையாளர்',
+      customerName: item.customerName || 'Walk-in',
       mobile: item.mobile || '',
       items: (Array.isArray(meta.items) && meta.items.length > 0) ? meta.items : fallbackItems,
       kachaItems: meta.kachaItems || [],
@@ -321,7 +321,7 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
                       {new Date(item.date).toLocaleDateString('en-GB')}
                     </td>
                     <td style={{ fontWeight: 600, color: 'var(--slate-900)' }}>
-                      {item.customerName || 'வாடிக்கையாளர்'}
+                      {item.customerName || 'Walk-in'}
                     </td>
                     <td>
                       <span className="fw-700" style={{ color: 'var(--slate-900)' }}>{item.variant}</span>
@@ -393,7 +393,7 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
                 <div>
                   <div className="fw-700" style={{ fontSize: '14px', color: 'var(--slate-900)' }}>{item.variant}</div>
                   <div style={{ fontSize: '12px', color: 'var(--slate-600)' }}>
-                    {item.customerName || 'வாடிக்கையாளர்'} {item.category ? `• ${item.category}` : ''}
+                    {item.customerName || 'Walk-in'} {item.category ? `• ${item.category}` : ''}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>

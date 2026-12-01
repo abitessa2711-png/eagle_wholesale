@@ -449,7 +449,7 @@ export default function App() {
   const processSale = (salePayload) => withWrite(async () => {
     // Support both new object payload and legacy argument shapes
     const isObject = typeof salePayload === 'object' && salePayload !== null && !Array.isArray(salePayload)
-    const customerName = isObject ? (salePayload.customerName || 'வாடிக்கையாளர்') : arguments[0]
+    const customerName = isObject ? ((salePayload.customerName || '').trim() || 'Walk-in') : ((arguments[0] || '').trim() || 'Walk-in')
     const mobile       = isObject ? (salePayload.mobile || '') : arguments[1]
     const cartItems    = isObject ? (salePayload.cartItems || []) : arguments[2]
     const kachaItems   = isObject ? (salePayload.kachaItems || []) : []
@@ -502,7 +502,7 @@ export default function App() {
         id: String(Date.now() + Math.random()),
         billNo,
         billId,
-        customerName: customerName || 'வாடிக்கையாளர்',
+        customerName: customerName || 'Walk-in',
         mobile: mobile || '',
         category: item.category || '',
         subcategory: item.subcategory || '',
@@ -526,7 +526,7 @@ export default function App() {
         id: String(Date.now() + Math.random()),
         billNo,
         billId,
-        customerName: customerName || 'வாடிக்கையாளர்',
+        customerName: customerName || 'Walk-in',
         mobile: mobile || '',
         category: 'கச்சா',
         subcategory: 'KACHA',
@@ -566,7 +566,7 @@ export default function App() {
     return {
       billNo,
       billId,
-      customerName: customerName || 'வாடிக்கையாளர்',
+      customerName: customerName || 'Walk-in',
       mobile: mobile || '',
       items: cartItems,
       kachaItems: kachaItems,

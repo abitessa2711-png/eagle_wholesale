@@ -298,7 +298,7 @@ const SellDashboard = ({ products = [], processSale }) => {
     setPreviewBill({
       billNo: 'PREVIEW',
       billId: 'PREVIEW',
-      customerName: customerName.trim() || 'மாரி',
+      customerName: customerName.trim() || 'Walk-in',
       mobile: mobile.trim() || '',
       items: cart,
       kachaItems: kachaItems,
@@ -326,7 +326,7 @@ const SellDashboard = ({ products = [], processSale }) => {
       const settlementData = buildSettlementData(finalSilverRate, finalGoldRate)
 
       const billData = await processSale({
-        customerName: customerName.trim() || 'மாரி',
+        customerName: customerName.trim() || 'Walk-in',
         mobile: mobile.trim() || '',
         cartItems: cart,
         kachaItems: kachaItems,
@@ -381,7 +381,7 @@ const SellDashboard = ({ products = [], processSale }) => {
             <label>வாடிக்கையாளர் பெயர் (Customer Name)</label>
             <input
               type="text"
-              placeholder="எ.கா. மாரி / அன்வர் டிரேடர்ஸ்"
+              placeholder="எ.கா. Walk-in / அன்வர் டிரேடர்ஸ்"
               value={customerName}
               onChange={e => setCustomerName(e.target.value)}
             />

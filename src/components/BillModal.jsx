@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Printer, X, MessageCircle, Eye, CheckCircle2 } from 'lucide-react'
+import { Printer, X, MessageCircle, Eye, CheckCircle2, Download } from 'lucide-react'
+import html2canvas from 'html2canvas'
 import EagleLogo from './EagleLogo'
 
 const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null, confirmLoading = false }) => {
@@ -8,6 +9,8 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
   const [silverRate, setSilverRate] = useState(bill?.silverRate ?? settlement.silverRate ?? '')
   const [goldRate, setGoldRate] = useState(bill?.goldRate ?? settlement.goldRate ?? '')
   const [whatsappPhone, setWhatsappPhone] = useState(bill?.mobile || '')
+  const [sharingImage, setSharingImage] = useState(false)
+  const [shareInfo, setShareInfo] = useState(null) // { message, waUrl }
 
   if (!bill) return null
 
@@ -48,65 +51,10 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
   }
 
   const formattedDate = new Date(bill.date || Date.now()).toLocaleDateString('en-GB')
-  const displayCustomer = bill.customerName || 'வாடிக்கையாளர்'
+  const displayCustomer = bill.customerName || 'Walk-in'
   const displayBillNo = bill.billId || (isPreviewOnly ? 'PREVIEW' : 'ESW-100')
 
-  const buildWhatsAppMessage = () => {
-    const lines = [
-      '*ஈகிள் சில்வர்ஸ் (EAGLE SILVERS)*',
-      'Wholesale Jewellery • சிவகாசி',
-      '--------------------------------',
-      `*ESTIMATE BILL* (${displayBillNo})`,
-      `தேதி: ${formattedDate}`,
-      `வாடிக்கையாளர்: ${displayCustomer}${whatsappPhone ? ` (${whatsappPhone})` : ''}`
-    ]
-
-    if (parsedGoldRate > 0 || parsedSilverRate > 0) {
-      const rateParts = []
-      if (parsedGoldRate > 0) rateParts.push(`தங்கம்: ₹${parsedGoldRate.toLocaleString('en-IN')}/g`)
-      if (parsedSilverRate > 0) rateParts.push(`வெள்ளி: ₹${parsedSilverRate.toLocaleString('en-IN')}/g`)
-      lines.push(`இன்றைய விலை: ${rateParts.join(' | ')}`)
-    }
-
-    if (kachaItems.length > 0) {
-      lines.push('', '*[1] கச்சா / பழைய நகை வரவு:*')
-      kachaItems.forEach((k, idx) => {
-        lines.push(
-          `${idx + 1}. ${k.itemName || 'KACHA'} | G:${parseFloat(k.gWt || 0).toFixed(3)}g | Nett:${parseFloat(k.nettWt || 0).toFixed(3)}g (${parseFloat(k.touch || 0).toFixed(2)}%) | Pure:${parseFloat(k.pureWt || 0).toFixed(3)}g`
-        )
-      })
-      lines.push(`மொத்த கச்சா Pure: *${totalKachaPure.toFixed(3)}g*`)
-    }
-
-    if (items.length > 0) {
-      lines.push('', '*[2] விற்பனைப் பொருட்கள்:*')
-      items.forEach((i, idx) => {
-        const gwt = parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)
-        const nett = parseFloat(i.nettWt ?? i.weight ?? 0).toFixed(3)
-        const pure = parseFloat(i.pureWt || 0).toFixed(3)
-        const mcVal = i.mc ?? i.total ?? i.totalAmount ?? 0
-        lines.push(
-          `${idx + 1}. ${i.itemName || i.variant} (${i.quantity || 1} pc) | G:${gwt}g | Nett:${nett}g | Pure:${pure}g | M.C:₹${mcVal}`
-        )
-      })
-      lines.push(`மொத்த விற்பனை Pure: *${totalSalePure.toFixed(3)}g* | M.C: *₹${totalSaleMc.toLocaleString('en-IN')}*`)
-    }
-
-    lines.push(
-      '',
-      '--------------------------------',
-      `நிகர பியூர் இருப்பு: *${netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)}g Pure*`,
-      `கூலி (M.C): *₹${totalSaleMc.toLocaleString('en-IN')}*`,
-      `*${isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது' : 'கடை தரவேண்டியது'}: ₹${netSettlementAmount.toLocaleString('en-IN')}*`,
-      '--------------------------------',
-      'For EAGLE SILVERS'
-    )
-
-    return lines.join('\n')
-  }
-
-  const handleWhatsAppShare = () => {
-    const text = buildWhatsAppMessage()
+  const getWhatsAppUrl = () => {
     const digits = String(whatsappPhone || '').replace(/\D/g, '')
     let waNumber = ''
     if (digits.length === 10) {
@@ -114,12 +62,118 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
     } else if (digits.length > 10) {
       waNumber = digits
     }
+    return waNumber ? `https://wa.me/${waNumber}` : 'https://wa.me/'
+  }
 
-    const url = waNumber
-      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/?text=${encodeURIComponent(text)}`
+  const captureBillBlob = async () => {
+    const printElement = document.getElementById('printable-estimate-bill')
+    if (!printElement) throw new Error('Bill element not found')
 
-    window.open(url, '_blank', 'noopener,noreferrer')
+    const canvas = await html2canvas(printElement, {
+      scale: 2,
+      backgroundColor: '#FFFFFF',
+      useCORS: true,
+      logging: false,
+      windowWidth: 860,
+      onclone: (clonedDoc) => {
+        const clonedBill = clonedDoc.getElementById('printable-estimate-bill')
+        if (clonedBill) {
+          clonedBill.style.width = '780px'
+          clonedBill.style.maxWidth = '780px'
+          clonedBill.style.padding = '18px'
+        }
+        clonedDoc.querySelectorAll('.bill-table-scroll').forEach(el => {
+          el.style.overflow = 'visible'
+        })
+      }
+    })
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob)
+        else reject(new Error('Failed to generate bill image'))
+      }, 'image/png')
+    })
+  }
+
+  const triggerDownload = (blob, fileName) => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+
+  const handleDownloadImage = async () => {
+    if (sharingImage) return
+    setSharingImage(true)
+    setShareInfo(null)
+    try {
+      const blob = await captureBillBlob()
+      const fileName = `${displayBillNo}_Eagle_Silvers.png`
+      triggerDownload(blob, fileName)
+      setShareInfo({ message: `✅ பில் படம் (${fileName}) பதிவிறக்கம் ஆகிவிட்டது!`, waUrl: null })
+    } catch (err) {
+      setShareInfo({ message: `⚠️ படம் உருவாக்குவதில் பிழை: ${err.message}`, waUrl: null })
+    } finally {
+      setSharingImage(false)
+    }
+  }
+
+  const handleWhatsAppShare = async () => {
+    if (sharingImage) return
+    setSharingImage(true)
+    setShareInfo(null)
+
+    const fileName = `${displayBillNo}_Eagle_Silvers.png`
+    const waUrl = getWhatsAppUrl()
+
+    try {
+      const blob = await captureBillBlob()
+      const file = new File([blob], fileName, { type: 'image/png' })
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+
+      // On mobile devices, native Web Share sends the actual PNG bill image straight to WhatsApp
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Eagle Silvers Estimate - ${displayBillNo}`
+          })
+          return
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') return
+        }
+      }
+
+      // On desktop/fallback: copy PNG image to clipboard + download PNG + open WhatsApp (no bare text)
+      let copiedToClipboard = false
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
+          copiedToClipboard = true
+        } catch {
+          copiedToClipboard = false
+        }
+      }
+
+      triggerDownload(blob, fileName)
+      window.open(waUrl, '_blank', 'noopener,noreferrer')
+
+      setShareInfo({
+        message: copiedToClipboard
+          ? '✅ பில் படம் (Image) Copy & Download ஆகிவிட்டது! WhatsApp-ல் Ctrl+V (Paste) செய்து Send அழுத்தவும்.'
+          : `✅ பில் படம் (${fileName}) Download ஆகிவிட்டது! WhatsApp-ல் Attach செய்து அனுப்பவும்.`,
+        waUrl
+      })
+    } catch (err) {
+      setShareInfo({ message: `⚠️ பில் படம் உருவாக்குவதில் பிழை: ${err.message}`, waUrl: null })
+    } finally {
+      setSharingImage(false)
+    }
   }
 
   const handlePrint = () => {
@@ -285,11 +339,23 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             <button
               type="button"
               className="btn"
+              disabled={sharingImage}
               onClick={handleWhatsAppShare}
-              title="WhatsApp-ல் பில் அனுப்பு"
+              title="பில் படத்தை WhatsApp-ல் அனுப்பு (Send Bill Image)"
               style={{ height: '34px', padding: '0 12px', fontSize: '13px', background: '#16A34A', color: '#FFFFFF', fontWeight: 700 }}
             >
-              <MessageCircle size={15} /> WhatsApp
+              <MessageCircle size={15} /> {sharingImage ? 'படம் தயார்...' : 'WhatsApp (Image)'}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={sharingImage}
+              onClick={handleDownloadImage}
+              title="பில் படத்தை பதிவிறக்கு (Download Bill Image)"
+              style={{ height: '34px', padding: '0 10px', fontSize: '12.5px', fontWeight: 700 }}
+            >
+              <Download size={14} /> படம்
             </button>
 
             <button
@@ -306,6 +372,34 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
             </button>
           </div>
         </div>
+
+        {shareInfo && (
+          <div style={{
+            padding: '8px 16px',
+            background: '#F0FDF4',
+            borderBottom: '1px solid #86EFAC',
+            color: '#166534',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8
+          }}>
+            <span>{shareInfo.message}</span>
+            {shareInfo.waUrl && (
+              <a
+                href={shareInfo.waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: '#15803D', textDecoration: 'underline', fontWeight: 800 }}
+              >
+                WhatsApp திறக்க →
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Printable Document Container — High-Contrast Dark Bill */}
         <div style={{ padding: '14px', background: '#FFFFFF' }}>
