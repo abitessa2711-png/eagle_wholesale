@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
-import { ShoppingBag, Plus, Trash2, AlertTriangle, Printer, Search, RefreshCw, CheckCircle2 } from 'lucide-react'
+import { ShoppingBag, Plus, Trash2, AlertTriangle, Printer, Search, RefreshCw, CheckCircle2, Eye } from 'lucide-react'
 import BillModal from './BillModal'
 
 const SellDashboard = ({ products = [], processSale }) => {
   // ── Customer, Rates & Previous Balances ─────────────────────────────────────
   const [customerName, setCustomerName] = useState('')
   const [mobile, setMobile]             = useState('')
+  const [goldRate, setGoldRate]         = useState('')
   const [silverRate, setSilverRate]     = useState('')
   const [prevPureBal, setPrevPureBal]   = useState('0.000') // Opening pure metal balance (from previous slip)
   const [prevCashBal, setPrevCashBal]   = useState('0')     // Opening cash / M.C balance (from previous slip)
@@ -39,8 +40,9 @@ const SellDashboard = ({ products = [], processSale }) => {
   })
 
   const [completedBill, setCompletedBill] = useState(null)
-  const [loading, setLoading]           = useState(false)
-  const [error, setError]               = useState('')
+  const [previewBill, setPreviewBill]     = useState(null)
+  const [loading, setLoading]             = useState(false)
+  const [error, setError]                 = useState('')
 
   // ── Filter available products ──────────────────────────────────────────────
   const availableStock = products.filter(p => (p.weight || 0) > 0.001)
@@ -240,6 +242,7 @@ const SellDashboard = ({ products = [], processSale }) => {
   const netCashBalance  = Math.round(parsedPrevCash - totalSaleMc)
 
   const parsedSilverRate = parseFloat(silverRate) || 0
+  const parsedGoldRate   = parseFloat(goldRate) || 0
 
   // Financial settlement if customer settles in cash
   // If netPureBalance < 0: Customer must give pure silver or pay cash: abs(netPureBalance) * rate
@@ -256,51 +259,89 @@ const SellDashboard = ({ products = [], processSale }) => {
     netSettlementAmount = Math.max(0, Math.round(metalRefund + netCashBalance))
   }
 
+  const buildSettlementData = (overrideSilver = parsedSilverRate, overrideGold = parsedGoldRate) => {
+    const rateVal = parseFloat(overrideSilver) || 0
+    const goldVal = parseFloat(overrideGold) || 0
+    const settlementAmt = netPureBalance < 0
+      ? Math.round((Math.abs(netPureBalance) * rateVal) + Math.abs(netCashBalance))
+      : Math.max(0, Math.round((netPureBalance * rateVal) + netCashBalance))
+
+    return {
+      totalKachaGwt,
+      totalKachaTcwt,
+      totalKachaNett,
+      totalKachaPure,
+      totalSaleGwt,
+      totalSaleTcwt,
+      totalSaleNett,
+      totalSalePure,
+      totalSaleMc,
+      prevPureBal: parsedPrevPure,
+      prevCashBal: parsedPrevCash,
+      totalInwardPure,
+      netPureBalance,
+      netCashBalance,
+      goldRate: goldVal,
+      silverRate: rateVal,
+      isCustomerPaying,
+      netSettlementAmount: settlementAmt
+    }
+  }
+
+  // ── Preview Bill Before Saving ──────────────────────────────────────────────
+  const handlePreviewBill = () => {
+    if (cart.length === 0 && kachaItems.length === 0) {
+      setError('பில் முன்னோட்டம் பார்க்க கச்சா அல்லது புதிய பொருட்கள் எதையும் உள்ளிடவில்லை!')
+      return
+    }
+    setError('')
+    setPreviewBill({
+      billNo: 'PREVIEW',
+      billId: 'PREVIEW',
+      customerName: customerName.trim() || 'மாரி',
+      mobile: mobile.trim() || '',
+      items: cart,
+      kachaItems: kachaItems,
+      date: new Date().toISOString(),
+      goldRate: goldRate,
+      silverRate: silverRate,
+      settlement: buildSettlementData()
+    })
+  }
+
   // ── Complete & Generate Bill ────────────────────────────────────────────────
-  const handleGenerateBill = async () => {
+  const handleGenerateBill = async (rateOverrides = null) => {
     if (cart.length === 0 && kachaItems.length === 0) {
       setError('பில்லில் சேர்க்க கச்சா அல்லது புதிய பொருட்கள் எதையும் உள்ளிடவில்லை!')
       return
     }
 
+    const finalGoldRate = rateOverrides?.goldRate !== undefined ? rateOverrides.goldRate : goldRate
+    const finalSilverRate = rateOverrides?.silverRate !== undefined ? rateOverrides.silverRate : silverRate
+
     setLoading(true)
     setError('')
 
     try {
-      const settlementData = {
-        totalKachaGwt,
-        totalKachaTcwt,
-        totalKachaNett,
-        totalKachaPure,
-        totalSaleGwt,
-        totalSaleTcwt,
-        totalSaleNett,
-        totalSalePure,
-        totalSaleMc,
-        prevPureBal: parsedPrevPure,
-        prevCashBal: parsedPrevCash,
-        totalInwardPure,
-        netPureBalance,
-        netCashBalance,
-        silverRate: parsedSilverRate,
-        isCustomerPaying,
-        netSettlementAmount
-      }
+      const settlementData = buildSettlementData(finalSilverRate, finalGoldRate)
 
       const billData = await processSale({
         customerName: customerName.trim() || 'மாரி',
         mobile: mobile.trim() || '',
         cartItems: cart,
         kachaItems: kachaItems,
-        silverRate: silverRate,
+        goldRate: finalGoldRate,
+        silverRate: finalSilverRate,
         settlement: settlementData
       })
 
+      setPreviewBill(null)
       setCompletedBill(billData)
       setCart([])
       setKachaItems([])
       setCustomerName('')
       setMobile('')
+      setGoldRate('')
       setSilverRate('')
       setPrevPureBal('0.000')
       setPrevCashBal('0')
@@ -352,6 +393,16 @@ const SellDashboard = ({ products = [], processSale }) => {
               placeholder="98765 43210"
               value={mobile}
               onChange={e => setMobile(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>இன்றைய தங்க விலை (Gold Rate ₹/g)</label>
+            <input
+              type="number"
+              step="0.01"
+              placeholder="எ.கா. 7500"
+              value={goldRate}
+              onChange={e => setGoldRate(e.target.value)}
             />
           </div>
           <div className="form-group">
@@ -732,14 +783,26 @@ const SellDashboard = ({ products = [], processSale }) => {
             </h3>
             <span style={{ fontSize: '12px', color: '#64748B' }}>Ref: Wholesale Pure Metal Balance &amp; M.C Cash Calculation</span>
           </div>
-          <button
-            onClick={handleGenerateBill}
-            disabled={loading || (cart.length === 0 && kachaItems.length === 0)}
-            className="btn btn-gold"
-            style={{ height: '44px', padding: '0 24px', fontSize: '14.5px', fontWeight: 800 }}
-          >
-            <Printer size={18} /> {loading ? 'செயலாக்கத்தில்...' : 'எஸ்டிமேட் பில் உருவாக்கு (Generate Estimate)'}
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={handlePreviewBill}
+              disabled={loading || (cart.length === 0 && kachaItems.length === 0)}
+              className="btn btn-ghost"
+              style={{ height: '44px', padding: '0 18px', fontSize: '14px', fontWeight: 700, borderColor: '#0F2942', color: '#0F2942' }}
+            >
+              <Eye size={17} /> பில் முன்னோட்டம் (Preview Bill)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGenerateBill()}
+              disabled={loading || (cart.length === 0 && kachaItems.length === 0)}
+              className="btn btn-gold"
+              style={{ height: '44px', padding: '0 24px', fontSize: '14.5px', fontWeight: 800 }}
+            >
+              <Printer size={18} /> {loading ? 'செயலாக்கத்தில்...' : 'எஸ்டிமேட் பில் உருவாக்கு (Generate Estimate)'}
+            </button>
+          </div>
         </div>
 
         {/* 4 Summary Metric Columns */}
@@ -809,7 +872,16 @@ const SellDashboard = ({ products = [], processSale }) => {
         </div>
       </div>
 
-      {/* ── BILL MODAL POPUP ─────────────────────────────────────────────────── */}
+      {/* ── BILL PREVIEW & COMPLETED BILL MODAL POPUP ───────────────────────── */}
+      {previewBill && (
+        <BillModal
+          bill={previewBill}
+          isPreviewOnly={true}
+          confirmLoading={loading}
+          onConfirmSale={(rates) => handleGenerateBill(rates)}
+          onClose={() => setPreviewBill(null)}
+        />
+      )}
       {completedBill && (
         <BillModal
           bill={completedBill}

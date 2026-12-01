@@ -499,6 +499,20 @@ export default function App() {
     setSoldItems(updatedSales)
     localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(updatedSales))
 
+    // Store extra bill metadata (kacha, rates, settlement) locally for past bill preview/reprint
+    try {
+      const metaKey = 'eagle_wholesale_bill_meta_v1'
+      const existingMeta = JSON.parse(localStorage.getItem(metaKey) || '{}')
+      existingMeta[billId] = { kachaItems, goldRate, silverRate, settlement, date }
+      const keys = Object.keys(existingMeta)
+      if (keys.length > 200) {
+        keys.slice(0, keys.length - 200).forEach(k => delete existingMeta[k])
+      }
+      localStorage.setItem(metaKey, JSON.stringify(existingMeta))
+    } catch {
+      // Ignore storage quota errors for optional metadata cache
+    }
+
     return {
       billNo,
       billId,

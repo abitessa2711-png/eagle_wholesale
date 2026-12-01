@@ -1,28 +1,30 @@
 import React, { useState } from 'react'
-import { Printer, X } from 'lucide-react'
+import { Printer, X, MessageCircle, Eye, CheckCircle2 } from 'lucide-react'
 import EagleLogo from './EagleLogo'
 
-const BillModal = ({ bill, onClose }) => {
+const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null, confirmLoading = false }) => {
+  const settlement = bill?.settlement || {}
+
+  const [silverRate, setSilverRate] = useState(bill?.silverRate ?? settlement.silverRate ?? '')
+  const [goldRate, setGoldRate] = useState(bill?.goldRate ?? settlement.goldRate ?? '')
+  const [whatsappPhone, setWhatsappPhone] = useState(bill?.mobile || '')
+
   if (!bill) return null
 
   const items = bill.items || []
   const kachaItems = bill.kachaItems || []
-  const settlement = bill.settlement || {}
 
-  const [silverRate, setSilverRate] = useState(bill.silverRate || settlement.silverRate || '')
+  // Calculate live totals in case rates are edited on the preview screen
+  const totalSaleGwt   = items.reduce((s, i) => s + parseFloat(i.gWt || i.totalWeight || i.weight || 0), 0)
+  const totalSaleTcwt  = items.reduce((s, i) => s + parseFloat(i.tcWt || 0), 0)
+  const totalSaleNett  = items.reduce((s, i) => s + parseFloat(i.nettWt || 0), 0)
+  const totalSalePure  = items.reduce((s, i) => s + parseFloat(i.pureWt || 0), 0)
+  const totalSaleMc    = items.reduce((s, i) => s + parseFloat(i.mc || 0), 0)
 
-  // Calculate live totals in case silver rate is edited on the preview screen
-  const totalSaleQty   = items.reduce((s, i) => s + (i.quantity || 1), 0)
-  const totalSaleGwt   = items.reduce((s, i) => s + (i.gWt || i.totalWeight || 0), 0)
-  const totalSaleTcwt  = items.reduce((s, i) => s + (i.tcWt || 0), 0)
-  const totalSaleNett  = items.reduce((s, i) => s + (i.nettWt || 0), 0)
-  const totalSalePure  = items.reduce((s, i) => s + (i.pureWt || 0), 0)
-  const totalSaleMc    = items.reduce((s, i) => s + (i.mc || 0), 0)
-
-  const totalKachaGwt  = kachaItems.reduce((s, k) => s + (k.gWt || 0), 0)
-  const totalKachaTcwt = kachaItems.reduce((s, k) => s + (k.tcWt || 0), 0)
-  const totalKachaNett = kachaItems.reduce((s, k) => s + (k.nettWt || 0), 0)
-  const totalKachaPure = kachaItems.reduce((s, k) => s + (k.pureWt || 0), 0)
+  const totalKachaGwt  = kachaItems.reduce((s, k) => s + parseFloat(k.gWt || 0), 0)
+  const totalKachaTcwt = kachaItems.reduce((s, k) => s + parseFloat(k.tcWt || 0), 0)
+  const totalKachaNett = kachaItems.reduce((s, k) => s + parseFloat(k.nettWt || 0), 0)
+  const totalKachaPure = kachaItems.reduce((s, k) => s + parseFloat(k.pureWt || 0), 0)
 
   const prevPureBal    = parseFloat(settlement.prevPureBal || 0)
   const prevCashBal    = parseFloat(settlement.prevCashBal || 0)
@@ -30,18 +32,93 @@ const BillModal = ({ bill, onClose }) => {
   const totalInwardPure = parseFloat((prevPureBal + totalKachaPure).toFixed(3))
   const netPureBalance  = parseFloat((totalInwardPure - totalSalePure).toFixed(3))
   const netCashBalance  = Math.round(prevCashBal - totalSaleMc)
-  const parsedRate      = parseFloat(silverRate) || 0
+  const parsedSilverRate = parseFloat(silverRate) || 0
+  const parsedGoldRate   = parseFloat(goldRate) || 0
 
   let netSettlementAmount = 0
   let isCustomerPaying = netPureBalance <= 0
 
   if (netPureBalance < 0) {
     isCustomerPaying = true
-    netSettlementAmount = Math.round((Math.abs(netPureBalance) * parsedRate) + Math.abs(netCashBalance))
+    netSettlementAmount = Math.round((Math.abs(netPureBalance) * parsedSilverRate) + Math.abs(netCashBalance))
   } else {
     isCustomerPaying = false
-    const metalRefund = netPureBalance * parsedRate
+    const metalRefund = netPureBalance * parsedSilverRate
     netSettlementAmount = Math.max(0, Math.round(metalRefund + netCashBalance))
+  }
+
+  const formattedDate = new Date(bill.date || Date.now()).toLocaleDateString('en-GB')
+  const displayCustomer = bill.customerName || 'வாடிக்கையாளர்'
+  const displayBillNo = bill.billId || (isPreviewOnly ? 'PREVIEW' : 'ESW-100')
+
+  const buildWhatsAppMessage = () => {
+    const lines = [
+      '*ஈகிள் சில்வர்ஸ் (EAGLE SILVERS)*',
+      'Wholesale Jewellery • சிவகாசி',
+      '--------------------------------',
+      `*ESTIMATE BILL* (${displayBillNo})`,
+      `தேதி: ${formattedDate}`,
+      `வாடிக்கையாளர்: ${displayCustomer}${whatsappPhone ? ` (${whatsappPhone})` : ''}`
+    ]
+
+    if (parsedGoldRate > 0 || parsedSilverRate > 0) {
+      const rateParts = []
+      if (parsedGoldRate > 0) rateParts.push(`தங்கம்: ₹${parsedGoldRate.toLocaleString('en-IN')}/g`)
+      if (parsedSilverRate > 0) rateParts.push(`வெள்ளி: ₹${parsedSilverRate.toLocaleString('en-IN')}/g`)
+      lines.push(`இன்றைய விலை: ${rateParts.join(' | ')}`)
+    }
+
+    if (kachaItems.length > 0) {
+      lines.push('', '*[1] கச்சா / பழைய நகை வரவு:*')
+      kachaItems.forEach((k, idx) => {
+        lines.push(
+          `${idx + 1}. ${k.itemName || 'KACHA'} | G:${parseFloat(k.gWt || 0).toFixed(3)}g | Nett:${parseFloat(k.nettWt || 0).toFixed(3)}g (${parseFloat(k.touch || 0).toFixed(2)}%) | Pure:${parseFloat(k.pureWt || 0).toFixed(3)}g`
+        )
+      })
+      lines.push(`மொத்த கச்சா Pure: *${totalKachaPure.toFixed(3)}g*`)
+    }
+
+    if (items.length > 0) {
+      lines.push('', '*[2] விற்பனைப் பொருட்கள்:*')
+      items.forEach((i, idx) => {
+        const gwt = parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)
+        const nett = parseFloat(i.nettWt || 0).toFixed(3)
+        const pure = parseFloat(i.pureWt || 0).toFixed(3)
+        lines.push(
+          `${idx + 1}. ${i.itemName || i.variant} (${i.quantity || 1} pc) | G:${gwt}g | Nett:${nett}g | Pure:${pure}g | M.C:₹${i.mc || 0}`
+        )
+      })
+      lines.push(`மொத்த விற்பனை Pure: *${totalSalePure.toFixed(3)}g* | M.C: *₹${totalSaleMc.toLocaleString('en-IN')}*`)
+    }
+
+    lines.push(
+      '',
+      '--------------------------------',
+      `நிகர பியூர் இருப்பு: *${netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)}g Pure*`,
+      `கூலி (M.C): *₹${totalSaleMc.toLocaleString('en-IN')}*`,
+      `*${isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது' : 'கடை தரவேண்டியது'}: ₹${netSettlementAmount.toLocaleString('en-IN')}*`,
+      '--------------------------------',
+      'For EAGLE SILVERS'
+    )
+
+    return lines.join('\n')
+  }
+
+  const handleWhatsAppShare = () => {
+    const text = buildWhatsAppMessage()
+    const digits = String(whatsappPhone || '').replace(/\D/g, '')
+    let waNumber = ''
+    if (digits.length === 10) {
+      waNumber = `91${digits}`
+    } else if (digits.length > 10) {
+      waNumber = digits
+    }
+
+    const url = waNumber
+      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`
+
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const handlePrint = () => {
@@ -67,7 +144,7 @@ const BillModal = ({ bill, onClose }) => {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Eagle Silvers Estimate - ${bill.billId || 'ESW'}</title>
+          <title>Eagle Silvers Estimate - ${displayBillNo}</title>
           <style>
             @page {
               size: A4 portrait;
@@ -77,32 +154,40 @@ const BillModal = ({ bill, onClose }) => {
               margin: 0;
               padding: 0;
               background: #FFFFFF !important;
-              font-family: 'Courier New', Courier, monospace, -apple-system, sans-serif;
+              font-family: 'Noto Sans Tamil', 'Segoe UI', Arial, sans-serif;
               color: #000000 !important;
+              font-weight: 700;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
             * {
               box-sizing: border-box;
             }
+            .bill-table-scroll {
+              overflow: visible !important;
+            }
             table {
               width: 100%;
               border-collapse: collapse;
-              font-size: 11px;
+              font-size: 12.5px;
+              color: #000000;
+              font-weight: 700;
             }
             th, td {
-              border: 1px solid #333333;
-              padding: 4px 5px;
+              border: 1.5px solid #000000;
+              padding: 5px 6px;
+              color: #000000;
             }
             th {
-              background: #F1F5F9;
-              font-weight: bold;
+              background: #E2E8F0 !important;
+              font-weight: 900;
               text-align: center;
+              font-size: 12px;
             }
             .text-left { text-align: left; }
             .text-right { text-align: right; }
             .text-center { text-align: center; }
-            .fw-bold { font-weight: bold; }
+            .fw-bold { font-weight: 800; }
           </style>
         </head>
         <body>
@@ -120,186 +205,302 @@ const BillModal = ({ bill, onClose }) => {
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()} style={{ padding: '8px', zIndex: 99999 }}>
-      <div className="modal-content" style={{ width: '100%', maxWidth: '920px', background: '#FFFFFF', maxHeight: '96vh', overflowY: 'auto', borderRadius: 14, boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
-        
+      <div className="modal-content" style={{ width: '100%', maxWidth: '940px', background: '#FFFFFF', maxHeight: '96vh', overflowY: 'auto', borderRadius: 14, boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+
+        {/* Preview Banner (only when previewing before saving) */}
+        {isPreviewOnly && (
+          <div style={{
+            padding: '8px 16px',
+            background: '#FEF3C7',
+            borderBottom: '1px solid #F59E0B',
+            color: '#92400E',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8
+          }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Eye size={15} /> பில் முன்னோட்டம் (Bill Preview) — இது இன்னும் சேமிக்கப்படவில்லை
+            </span>
+            {onConfirmSale && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={confirmLoading}
+                onClick={() => onConfirmSale({ goldRate, silverRate })}
+                style={{ height: '30px', padding: '0 12px', fontSize: '12px', fontWeight: 700 }}
+              >
+                <CheckCircle2 size={14} /> {confirmLoading ? 'சேமிக்கிறது...' : 'உறுதி செய்து பில் சேமி (Confirm & Save)'}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Header Action Bar */}
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC' }}>
-          <h3 style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', margin: 0 }}>
-            எஸ்டிமேட் பில் பார்வை (ESTIMATE Bill Preview)
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, background: '#F8FAFC' }}>
+          <h3 style={{ fontSize: 15.5, fontWeight: 800, color: '#0F172A', margin: 0 }}>
+            {isPreviewOnly ? 'எஸ்டிமேட் பில் முன்னோட்டம் (Bill Preview)' : 'எஸ்டிமேட் பில் பார்வை (ESTIMATE Bill)'}
           </h3>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginRight: 8 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>வெள்ளி விலை ₹/g:</label>
+
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#92400E', marginBottom: 0, whiteSpace: 'nowrap' }}>தங்கம் ₹/g:</label>
               <input
                 type="number"
                 step="0.01"
-                placeholder="₹/g"
-                value={silverRate}
-                onChange={e => setSilverRate(e.target.value)}
-                style={{ width: '75px', height: '30px', padding: '2px 6px', fontSize: '12px', fontWeight: 700, border: '1px solid #94A3B8', borderRadius: 4 }}
+                placeholder="Gold"
+                value={goldRate}
+                onChange={e => setGoldRate(e.target.value)}
+                style={{ width: '78px', height: '32px', padding: '2px 6px', fontSize: '12.5px', fontWeight: 700, border: '1px solid #94A3B8', borderRadius: 4 }}
               />
             </div>
-            <button className="btn btn-gold" onClick={handlePrint} style={{ height: '34px', padding: '0 14px', fontSize: '13px' }}>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 0, whiteSpace: 'nowrap' }}>வெள்ளி ₹/g:</label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Silver"
+                value={silverRate}
+                onChange={e => setSilverRate(e.target.value)}
+                style={{ width: '78px', height: '32px', padding: '2px 6px', fontSize: '12.5px', fontWeight: 700, border: '1px solid #94A3B8', borderRadius: 4 }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#15803D', marginBottom: 0, whiteSpace: 'nowrap' }}>WA எண்:</label>
+              <input
+                type="tel"
+                placeholder="Mobile No"
+                value={whatsappPhone}
+                onChange={e => setWhatsappPhone(e.target.value)}
+                style={{ width: '108px', height: '32px', padding: '2px 6px', fontSize: '12.5px', fontWeight: 700, border: '1px solid #86EFAC', borderRadius: 4 }}
+              />
+            </div>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={handleWhatsAppShare}
+              title="WhatsApp-ல் பில் அனுப்பு"
+              style={{ height: '34px', padding: '0 12px', fontSize: '13px', background: '#16A34A', color: '#FFFFFF', fontWeight: 700 }}
+            >
+              <MessageCircle size={15} /> WhatsApp
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-gold"
+              onClick={handlePrint}
+              style={{ height: '34px', padding: '0 14px', fontSize: '13px' }}
+            >
               <Printer size={15} /> அச்சிடுக (Print)
             </button>
-            <button className="btn btn-ghost" onClick={onClose} style={{ height: '34px', padding: '0 8px' }}>
+
+            <button type="button" className="btn btn-ghost" onClick={onClose} style={{ height: '34px', padding: '0 8px' }}>
               <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Printable Document Container — Pure White Clean Styling */}
-        <div style={{ padding: '16px', background: '#FFFFFF' }}>
-          <div id="printable-estimate-bill" style={{ width: '100%', background: '#FFFFFF', color: '#000000', padding: '12px', border: '1.5px solid #000000', boxSizing: 'border-box' }}>
-            
-            {/* Header: Logo, Shop Details & Estimate Title */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000000', paddingBottom: 10, marginBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <EagleLogo size={42} />
+        {/* Printable Document Container — High-Contrast Dark Bill */}
+        <div style={{ padding: '14px', background: '#FFFFFF' }}>
+          <div
+            id="printable-estimate-bill"
+            style={{
+              width: '100%',
+              background: '#FFFFFF',
+              color: '#000000',
+              padding: '14px',
+              border: '2px solid #000000',
+              boxSizing: 'border-box',
+              fontWeight: 700
+            }}
+          >
+
+            {/* Header: Logo, Distinctly Colored Shop Name & Estimate Title */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, borderBottom: '2.5px solid #000000', paddingBottom: 10, marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <EagleLogo size={46} />
                 <div>
-                  <h1 style={{ fontSize: '22px', fontWeight: 900, color: '#000000', margin: 0, lineHeight: 1.1, letterSpacing: '0.5px' }}>
-                    EAGLE SILVER (EAG)
+                  <h1 style={{ fontSize: '23px', fontWeight: 900, color: '#8B1E24', margin: 0, lineHeight: 1.15, letterSpacing: '0.5px' }}>
+                    ஈகிள் சில்வர்ஸ் • EAGLE SILVERS
                   </h1>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#333333', marginTop: 2, textTransform: 'uppercase' }}>
-                    Wholesale Jewellery • சிவகாசி
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#0F2942', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    Wholesale Jewellery • சிவகாசி (EAG)
                   </div>
-                  <div style={{ fontSize: '10px', color: '#444444', marginTop: 2 }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#000000', marginTop: 2 }}>
                     8 - வடக்கு ரத வீதி, டவுன் போலீஸ் ஸ்டேஷன் ரோடு, சிவகாசி.
                   </div>
                 </div>
               </div>
 
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '1px', border: '1.5px solid #000000', padding: '2px 10px', display: 'inline-block' }}>
+                <div style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '1px', border: '2px solid #0F2942', color: '#0F2942', padding: '3px 12px', display: 'inline-block' }}>
                   ESTIMATE
                 </div>
-                <div style={{ fontSize: '10px', fontWeight: 700, marginTop: 4 }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#000000', marginTop: 5 }}>
                   Mob: +91 81480 03454, 73391 60876
                 </div>
               </div>
             </div>
 
             {/* Bill Info & Customer Details */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', fontWeight: 700, borderBottom: '1px solid #000000', paddingBottom: 6, marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '13px', fontWeight: 800, color: '#000000', borderBottom: '1.5px solid #000000', paddingBottom: 7, marginBottom: 10 }}>
               <div>
-                வாடிக்கையாளர் (Customer): <span style={{ textDecoration: 'underline' }}>{bill.customerName || 'வாடிக்கையாளர்'}</span>
-                {bill.mobile && <span style={{ marginLeft: 8 }}>({bill.mobile})</span>}
+                வாடிக்கையாளர் (Customer): <span style={{ textDecoration: 'underline', fontWeight: 900 }}>{displayCustomer}</span>
+                {bill.mobile && <span style={{ marginLeft: 8, fontWeight: 800 }}>({bill.mobile})</span>}
               </div>
               <div>
-                Bill No: <strong>{bill.billId || 'ESW-100'}</strong> &nbsp;|&nbsp; 
-                தேதி: {new Date(bill.date || Date.now()).toLocaleDateString('en-GB')}
+                Bill No: <strong style={{ fontWeight: 900 }}>{displayBillNo}</strong> &nbsp;|&nbsp;
+                தேதி: <strong style={{ fontWeight: 900 }}>{formattedDate}</strong>
               </div>
             </div>
+
+            {/* Gold & Silver Rates Bar (Shown whenever Gold Rate or Silver Rate is entered) */}
+            {(parsedGoldRate > 0 || parsedSilverRate > 0) && (
+              <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 18,
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: '#F8FAFC',
+                border: '1.5px solid #000000',
+                padding: '6px 10px',
+                marginBottom: 10,
+                fontSize: '12.5px',
+                fontWeight: 800,
+                color: '#000000'
+              }}>
+                <span>இன்றைய விலை விபரம் (Today&apos;s Metal Rates):</span>
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+                  {parsedGoldRate > 0 && (
+                    <span>தங்கம் விலை (Gold Rate): <strong style={{ fontWeight: 900 }}>₹{parsedGoldRate.toLocaleString('en-IN')} / g</strong></span>
+                  )}
+                  {parsedSilverRate > 0 && (
+                    <span>வெள்ளி விலை (Silver Rate): <strong style={{ fontWeight: 900 }}>₹{parsedSilverRate.toLocaleString('en-IN')} / g</strong></span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* ── SECTION 1: KACHA (OLD SILVER) DETAILS (If Present) ───────── */}
             {kachaItems.length > 0 && (
               <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: '11.5px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 4, letterSpacing: '0.5px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
                   [1] கச்சா / பழைய நகை வரவு (KACHA Valuation):
                 </div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: '25px' }}>Sl</th>
-                      <th className="text-left">Item</th>
-                      <th className="text-right">G.Wt (g)</th>
-                      <th className="text-center">C-No</th>
-                      <th className="text-right">C-Wt (g)</th>
-                      <th className="text-right">TC-Wt (g)</th>
-                      <th className="text-right">Nett Wt (g)</th>
-                      <th className="text-center">% Touch</th>
-                      <th className="text-right">Pure Wt (g)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {kachaItems.map((k, idx) => (
-                      <tr key={idx}>
-                        <td className="text-center">{idx + 1}</td>
-                        <td className="text-left fw-bold">{k.itemName || 'KACHA'}</td>
-                        <td className="text-right">{parseFloat(k.gWt || 0).toFixed(3)}</td>
-                        <td className="text-center">{k.cNo || 0}</td>
-                        <td className="text-right">{parseFloat(k.cWt || 0).toFixed(3)}</td>
-                        <td className="text-right">{parseFloat(k.tcWt || 0).toFixed(3)}</td>
-                        <td className="text-right fw-bold">{parseFloat(k.nettWt || 0).toFixed(3)}</td>
-                        <td className="text-center">{parseFloat(k.touch || 0).toFixed(2)}</td>
-                        <td className="text-right fw-bold">{parseFloat(k.pureWt || 0).toFixed(3)}</td>
+                <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', color: '#000000', fontWeight: 700 }}>
+                    <thead>
+                      <tr style={{ background: '#E2E8F0' }}>
+                        <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Sl</th>
+                        <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Item</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>G.Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>C-No</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>C-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>TC-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Nett Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>% Touch</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Pure Wt (g)</th>
                       </tr>
-                    ))}
-                    {/* Kacha Subtotal Row */}
-                    <tr style={{ background: '#F8FAFC', fontWeight: 'bold' }}>
-                      <td colSpan="2" className="text-left">மொத்த கச்சா (Kacha Total):</td>
-                      <td className="text-right">{totalKachaGwt.toFixed(3)}</td>
-                      <td className="text-center">-</td>
-                      <td className="text-right">-</td>
-                      <td className="text-right">{totalKachaTcwt.toFixed(3)}</td>
-                      <td className="text-right">{totalKachaNett.toFixed(3)}</td>
-                      <td className="text-center">-</td>
-                      <td className="text-right" style={{ fontSize: '12px' }}>{totalKachaPure.toFixed(3)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {kachaItems.map((k, idx) => (
+                        <tr key={idx}>
+                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{idx + 1}</td>
+                          <td style={{ textAlign: 'left', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{k.itemName || 'KACHA'}</td>
+                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.gWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{k.cNo || 0}</td>
+                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.cWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.tcWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.nettWt || 0).toFixed(3)}</td>
+                          <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.touch || 0).toFixed(2)}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(k.pureWt || 0).toFixed(3)}</td>
+                        </tr>
+                      ))}
+                      {/* Kacha Subtotal Row */}
+                      <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
+                        <td colSpan="2" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>மொத்த கச்சா (Kacha Total):</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaGwt.toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaTcwt.toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaNett.toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                        <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalKachaPure.toFixed(3)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
             {/* ── SECTION 2: NEW ITEMS PURCHASED ─────────────────────────── */}
             <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 4, letterSpacing: '0.5px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', marginBottom: 5, letterSpacing: '0.4px', color: '#000000' }}>
                 [2] விற்பனைப் பொருட்கள் (Items Purchased):
               </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ width: '25px' }}>Sl</th>
-                    <th className="text-left">Item Name</th>
-                    <th className="text-center" style={{ width: '30px' }}>Pc</th>
-                    <th className="text-right">G.Wt (g)</th>
-                    <th className="text-center">C-No</th>
-                    <th className="text-right">C-Wt (g)</th>
-                    <th className="text-right">TC-Wt (g)</th>
-                    <th className="text-right">Nett Wt (g)</th>
-                    <th className="text-center">% Touch</th>
-                    <th className="text-right">Pure Wt (g)</th>
-                    <th className="text-right">M.C (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((i, idx) => (
-                    <tr key={idx}>
-                      <td className="text-center">{idx + 1}</td>
-                      <td className="text-left fw-bold">
-                        {i.itemName || i.variant}
-                      </td>
-                      <td className="text-center">{i.quantity || 1}</td>
-                      <td className="text-right">{parseFloat(i.gWt || i.totalWeight || 0).toFixed(3)}</td>
-                      <td className="text-center">{i.cNo || 0}</td>
-                      <td className="text-right">{parseFloat(i.cWt || 0).toFixed(3)}</td>
-                      <td className="text-right">{parseFloat(i.tcWt || 0).toFixed(3)}</td>
-                      <td className="text-right fw-bold">{parseFloat(i.nettWt || 0).toFixed(3)}</td>
-                      <td className="text-center">{parseFloat(i.touch || 0).toFixed(2)}</td>
-                      <td className="text-right fw-bold">{parseFloat(i.pureWt || 0).toFixed(3)}</td>
-                      <td className="text-right fw-bold">{i.mc || 0}</td>
+              <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', color: '#000000', fontWeight: 700 }}>
+                  <thead>
+                    <tr style={{ background: '#E2E8F0' }}>
+                      <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Sl</th>
+                      <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Item Name</th>
+                      <th style={{ textAlign: 'center', width: '34px', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Pc</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>G.Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>C-No</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>C-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>TC-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Nett Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>% Touch</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>Pure Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>M.C (₹)</th>
                     </tr>
-                  ))}
-                  {/* Sale Subtotal Row */}
-                  <tr style={{ background: '#F8FAFC', fontWeight: 'bold' }}>
-                    <td colSpan="3" className="text-left">மொத்த விற்பனை (Sale Total):</td>
-                    <td className="text-right">{totalSaleGwt.toFixed(3)}</td>
-                    <td className="text-center">-</td>
-                    <td className="text-right">-</td>
-                    <td className="text-right">{totalSaleTcwt.toFixed(3)}</td>
-                    <td className="text-right">{totalSaleNett.toFixed(3)}</td>
-                    <td className="text-center">-</td>
-                    <td className="text-right" style={{ fontSize: '12px' }}>{totalSalePure.toFixed(3)}</td>
-                    <td className="text-right" style={{ fontSize: '12px' }}>₹{totalSaleMc}</td>
-                  </tr>
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {items.map((i, idx) => (
+                      <tr key={idx}>
+                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{idx + 1}</td>
+                        <td style={{ textAlign: 'left', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>
+                          {i.itemName || i.variant}
+                        </td>
+                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.quantity || 1}</td>
+                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.cNo || 0}</td>
+                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.cWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.tcWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.nettWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.touch || 0).toFixed(2)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.pureWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.mc || 0}</td>
+                      </tr>
+                    ))}
+                    {/* Sale Subtotal Row */}
+                    <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
+                      <td colSpan="3" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>மொத்த விற்பனை (Sale Total):</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleGwt.toFixed(3)}</td>
+                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleTcwt.toFixed(3)}</td>
+                      <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSaleNett.toFixed(3)}</td>
+                      <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>-</td>
+                      <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>{totalSalePure.toFixed(3)}</td>
+                      <td style={{ textAlign: 'right', fontSize: '13.5px', border: '1.5px solid #000000', padding: '5px', color: '#000000' }}>₹{totalSaleMc}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* ── SECTION 3: SUMMARY & SETTLEMENT BALANCE ─────────────────── */}
-            <div style={{ borderTop: '2px dashed #000000', paddingTop: 8, fontSize: '11px', lineHeight: 1.5 }}>
+            <div style={{ borderTop: '2px dashed #000000', paddingTop: 10, fontSize: '12.5px', lineHeight: 1.55, color: '#000000' }}>
               {/* Slip Style Balance Line */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Courier New, monospace', fontWeight: 'bold', fontSize: '11.5px', borderBottom: '1px solid #000000', paddingBottom: 4, marginBottom: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontFamily: 'Courier New, monospace', fontWeight: 900, fontSize: '13px', borderBottom: '1.5px solid #000000', paddingBottom: 5, marginBottom: 8, color: '#000000' }}>
                 <span>
                   Pure: {totalSalePure.toFixed(3)} - Sold: 0.000 Met Bal: {totalSalePure.toFixed(3)}
                 </span>
@@ -309,36 +510,42 @@ const BillModal = ({ bill, onClose }) => {
               </div>
 
               {/* Exact Eagle Silvers Wholesale Ledger Equation */}
-              <div style={{ fontFamily: 'Courier New, monospace', fontSize: '11px', fontWeight: 'bold', background: '#F8FAFC', padding: '6px 8px', border: '1px solid #333333', marginBottom: 8 }}>
+              <div style={{ fontFamily: 'Courier New, monospace', fontSize: '12.5px', fontWeight: 900, background: '#F8FAFC', padding: '8px 10px', border: '1.5px solid #000000', marginBottom: 10, color: '#000000' }}>
                 <div>*. {totalInwardPure.toFixed(3)} - {totalSalePure.toFixed(3)} = {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)} (Net Metal Bal)</div>
                 <div>**. {prevCashBal} - {totalSaleMc} = {netCashBalance} (Net MC/Cash Bal)</div>
-                <div>Rate Cut : {parsedRate > 0 ? parsedRate : '0'}</div>
+                <div>
+                  Silver Rate Cut : ₹{parsedSilverRate > 0 ? parsedSilverRate : '0'}/g
+                  {parsedGoldRate > 0 ? `   |   Gold Rate : ₹${parsedGoldRate}/g` : ''}
+                </div>
               </div>
 
               {/* Financial Calculation Breakdown */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 12, alignItems: 'center' }}>
-                <div>
-                  <div>• புதிய பியூர் வெள்ளி: <strong>{totalSalePure.toFixed(3)}g</strong></div>
-                  {totalKachaPure > 0 && <div>• கழிக்கப்பட்ட கச்சா பியூர்: <strong>- {totalKachaPure.toFixed(3)}g</strong></div>}
-                  {prevPureBal > 0 && <div>• முந்தைய பியூர் இருப்பு: <strong>+ {prevPureBal.toFixed(3)}g</strong></div>}
-                  <div>• நிகர பியூர் வெள்ளி இருப்பு: <strong>{netPureBalance.toFixed(3)}g Pure</strong></div>
-                  <div>• கூலி (M.C): <strong>₹{totalSaleMc.toLocaleString('en-IN')}</strong></div>
-                  {parsedRate > 0 && (
-                    <div>• வெள்ளி விலை: <strong>₹{parsedRate}/g</strong></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'center' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#000000' }}>
+                  <div>• புதிய பியூர் வெள்ளி: <strong style={{ fontWeight: 900 }}>{totalSalePure.toFixed(3)}g</strong></div>
+                  {totalKachaPure > 0 && <div>• கழிக்கப்பட்ட கச்சா பியூர்: <strong style={{ fontWeight: 900 }}>- {totalKachaPure.toFixed(3)}g</strong></div>}
+                  {prevPureBal > 0 && <div>• முந்தைய பியூர் இருப்பு: <strong style={{ fontWeight: 900 }}>+ {prevPureBal.toFixed(3)}g</strong></div>}
+                  <div>• நிகர பியூர் வெள்ளி இருப்பு: <strong style={{ fontWeight: 900 }}>{netPureBalance.toFixed(3)}g Pure</strong></div>
+                  <div>• கூலி (M.C): <strong style={{ fontWeight: 900 }}>₹{totalSaleMc.toLocaleString('en-IN')}</strong></div>
+                  {parsedGoldRate > 0 && (
+                    <div>• தங்கம் விலை (Gold Rate): <strong style={{ fontWeight: 900 }}>₹{parsedGoldRate.toLocaleString('en-IN')}/g</strong></div>
+                  )}
+                  {parsedSilverRate > 0 && (
+                    <div>• வெள்ளி விலை (Silver Rate): <strong style={{ fontWeight: 900 }}>₹{parsedSilverRate.toLocaleString('en-IN')}/g</strong></div>
                   )}
                 </div>
 
                 {/* Final Net Amount Highlight Box */}
-                <div style={{ border: '2px solid #000000', padding: '8px 12px', textAlign: 'center', background: '#FFFFFF' }}>
-                  <div style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase' }}>
+                <div style={{ border: '2.5px solid #000000', padding: '10px 14px', textAlign: 'center', background: '#FFFFFF', color: '#000000' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 900, textTransform: 'uppercase', color: '#000000' }}>
                     {isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது (Net To Pay)' : 'கடை தரவேண்டியது (Shop Refund)'}
                   </div>
-                  <div style={{ fontSize: '20px', fontWeight: 900, margin: '2px 0' }}>
+                  <div style={{ fontSize: '23px', fontWeight: 900, margin: '3px 0', color: '#000000' }}>
                     ₹{netSettlementAmount.toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '9.5px', fontWeight: 700 }}>
-                    {netPureBalance < 0 
-                      ? `${Math.abs(netPureBalance).toFixed(3)}g Pure + M.C` 
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#000000' }}>
+                    {netPureBalance < 0
+                      ? `${Math.abs(netPureBalance).toFixed(3)}g Pure + M.C`
                       : `Surplus: +${netPureBalance.toFixed(3)}g Pure`}
                   </div>
                 </div>
@@ -346,9 +553,9 @@ const BillModal = ({ bill, onClose }) => {
             </div>
 
             {/* Footer Disclaimer */}
-            <div style={{ marginTop: 12, paddingTop: 6, borderTop: '1px solid #000000', display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#333' }}>
+            <div style={{ marginTop: 12, paddingTop: 7, borderTop: '1.5px solid #000000', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '10.5px', fontWeight: 700, color: '#000000' }}>
               <div>* கணக்கீட்டுச் சரிபார்ப்புக்கான எஸ்டிமேட் மட்டுமே (For Estimate / Valuation Purpose Only).</div>
-              <div style={{ fontWeight: 'bold' }}>For EAGLE SILVERS</div>
+              <div style={{ fontWeight: 900, color: '#8B1E24' }}>For EAGLE SILVERS</div>
             </div>
 
           </div>

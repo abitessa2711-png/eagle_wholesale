@@ -1,14 +1,49 @@
 import React, { useState } from 'react'
-import { Search, Trash2, Printer, Calendar, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react'
+import { Search, Trash2, Printer, Calendar, CheckCircle2, AlertTriangle, RefreshCw, Eye } from 'lucide-react'
 import SalesReportModal from './SalesReportModal'
+import BillModal from './BillModal'
 
 const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
   const [search, setSearch] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [showReportModal, setShowReportModal] = useState(false)
+  const [previewBill, setPreviewBill] = useState(null)
   const [actionMsg, setActionMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+
+  const handlePreviewBill = (item) => {
+    const billKey = item.billId || item.billNo
+    const billRows = billKey
+      ? soldItems.filter(s => (s.billId && s.billId === item.billId) || (!item.billId && s.billNo === item.billNo))
+      : [item]
+
+    let meta = {}
+    try {
+      const allMeta = JSON.parse(localStorage.getItem('eagle_wholesale_bill_meta_v1') || '{}')
+      if (item.billId && allMeta[item.billId]) {
+        meta = allMeta[item.billId]
+      }
+    } catch {
+      meta = {}
+    }
+
+    setPreviewBill({
+      billNo: item.billNo || '',
+      billId: item.billId || item.billNo || 'ESW',
+      customerName: item.customerName || 'வாடிக்கையாளர்',
+      mobile: item.mobile || '',
+      items: billRows.map(r => ({
+        ...r,
+        itemName: r.detail ? `${r.variant} (${r.detail})` : r.variant
+      })),
+      kachaItems: meta.kachaItems || [],
+      date: item.date || meta.date || Date.now(),
+      goldRate: meta.goldRate ?? '',
+      silverRate: meta.silverRate ?? '',
+      settlement: meta.settlement || {}
+    })
+  }
 
   // Quick Date Range Helpers
   const handleSetThisMonth = () => {
@@ -266,7 +301,7 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
                 <th style={{ width: '65px', textAlign: 'center' }}>அளவு</th>
                 <th style={{ width: '95px', textAlign: 'right' }}>எடை (g)</th>
                 <th style={{ width: '105px', textAlign: 'right' }}>பில் தொகை</th>
-                <th style={{ width: '45px', textAlign: 'center' }}>நீக்கு</th>
+                <th style={{ width: '90px', textAlign: 'center' }}>பார்வை / நீக்கு</th>
               </tr>
             </thead>
             <tbody>
@@ -300,14 +335,24 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
                       ₹{(item.total || item.totalAmount || item.mc || 0).toLocaleString('en-IN')}
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <button
-                        className="btn-danger-ghost"
-                        style={{ padding: '4px 6px' }}
-                        title="நீக்கு & சரக்கை இருப்பில் சேர்க்க (Delete & Restore Stock)"
-                        onClick={() => handleDeleteItem(item)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <button
+                          className="btn btn-ghost"
+                          style={{ padding: '4px 6px', height: '28px', color: '#0F2942' }}
+                          title="பில் முன்னோட்டம் & WhatsApp (Preview / Print / WhatsApp)"
+                          onClick={() => handlePreviewBill(item)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                        <button
+                          className="btn-danger-ghost"
+                          style={{ padding: '4px 6px' }}
+                          title="நீக்கு & சரக்கை இருப்பில் சேர்க்க (Delete & Restore Stock)"
+                          onClick={() => handleDeleteItem(item)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -357,17 +402,26 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--slate-100)', paddingTop: 6, marginTop: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, borderTop: '1px solid var(--slate-100)', paddingTop: 6, marginTop: 4 }}>
                 <div style={{ fontSize: '11.5px', color: 'var(--slate-600)' }} className="tabular-nums">
                   எடை: <strong style={{ color: 'var(--bullion-gold)' }}>{wt}g</strong> | அளவு: <strong>{item.quantity || 1} pcs</strong>
                 </div>
-                <button
-                  className="btn-danger-ghost"
-                  style={{ padding: '3px 8px', height: '28px', fontSize: '11.5px', display: 'flex', alignItems: 'center', gap: 4 }}
-                  onClick={() => handleDeleteItem(item)}
-                >
-                  <Trash2 size={13} /> நீக்கு &amp; ஸ்டாக்குக்கு அனுப்பு
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    className="btn btn-ghost"
+                    style={{ padding: '3px 8px', height: '28px', fontSize: '11.5px', color: '#0F2942', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    onClick={() => handlePreviewBill(item)}
+                  >
+                    <Eye size={13} /> பில் பார்வை
+                  </button>
+                  <button
+                    className="btn-danger-ghost"
+                    style={{ padding: '3px 8px', height: '28px', fontSize: '11.5px', display: 'flex', alignItems: 'center', gap: 4 }}
+                    onClick={() => handleDeleteItem(item)}
+                  >
+                    <Trash2 size={13} /> நீக்கு
+                  </button>
+                </div>
               </div>
             </div>
           )
@@ -386,6 +440,14 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
           startDate={startDate}
           endDate={endDate}
           onClose={() => setShowReportModal(false)}
+        />
+      )}
+
+      {/* Individual Bill Preview Modal */}
+      {previewBill && (
+        <BillModal
+          bill={previewBill}
+          onClose={() => setPreviewBill(null)}
         />
       )}
 
