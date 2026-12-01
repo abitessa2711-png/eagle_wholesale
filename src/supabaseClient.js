@@ -14,7 +14,7 @@ try {
 }
 
 // Real sync health (read by the UI so a broken connection is never hidden)
-export const syncHealth = { lastError: null }
+export const syncHealth = { lastError: null, writeError: null }
 
 // Helper to prevent network calls from hanging indefinitely (mobile networks can be slow)
 const withTimeout = (promise, ms = 10000) => {
@@ -29,12 +29,14 @@ const run = async (label, table, makeRequest) => {
   try {
     if (!supabase) {
       syncHealth.lastError = 'Supabase not configured'
+      if (label !== 'fetch') syncHealth.writeError = 'Supabase not configured'
       return null
     }
     const { data, error } = await withTimeout(makeRequest())
     if (error) {
       console.warn(`Supabase ${label} error for ${table}:`, error.message)
       syncHealth.lastError = error.message
+      if (label !== 'fetch') syncHealth.writeError = error.message
       return null
     }
     syncHealth.lastError = null
@@ -43,6 +45,7 @@ const run = async (label, table, makeRequest) => {
   } catch (err) {
     console.warn(`Supabase ${label} exception for ${table}:`, err.message)
     syncHealth.lastError = err.message
+    if (label !== 'fetch') syncHealth.writeError = err.message
     return null
   }
 }

@@ -5,9 +5,10 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
 
-  const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))]
+  const activeProducts = products.filter(p => (parseFloat(p.weight) || 0) > 0.001 && (parseInt(p.quantity) || 0) > 0)
+  const categories = ['All', ...new Set(activeProducts.map(p => p.category).filter(Boolean))]
 
-  const filtered = products.filter(p => {
+  const filtered = activeProducts.filter(p => {
     const term = searchTerm.toLowerCase().trim()
     const matchesSearch = !term ||
       p.variant?.toLowerCase().includes(term) ||
@@ -20,8 +21,8 @@ const StockDashboard = ({ products = [], onDelete, role = 'admin' }) => {
   })
 
   // Total Statistics
-  const totalStockQty = products.reduce((sum, p) => sum + (p.quantity || 0), 0)
-  const totalStockWeight = products.reduce((sum, p) => sum + (p.weight || 0), 0)
+  const totalStockQty = activeProducts.reduce((sum, p) => sum + (p.quantity || 0), 0)
+  const totalStockWeight = activeProducts.reduce((sum, p) => sum + (p.weight || 0), 0)
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>

@@ -2,12 +2,13 @@ import React from 'react'
 import { Package, TrendingUp, AlertTriangle, ArrowUpRight, Plus, ShoppingBag } from 'lucide-react'
 
 const Dashboard = ({ products = [], sales = [], setActiveTab }) => {
-  // Aggregate Stats (Wholesale Batch Weights)
-  const totalWeight = products.reduce((s, p) => s + (p.weight || 0), 0)
-  const totalQty    = products.reduce((s, p) => s + (p.quantity || 0), 0)
+  // Aggregate Stats (only active stock with positive weight & quantity)
+  const activeProducts = products.filter(p => (parseFloat(p.weight) || 0) > 0.001 && (parseInt(p.quantity) || 0) > 0)
+  const totalWeight = activeProducts.reduce((s, p) => s + (p.weight || 0), 0)
+  const totalQty    = activeProducts.reduce((s, p) => s + (p.quantity || 0), 0)
   
   const productGroups = {}
-  products.forEach(p => {
+  activeProducts.forEach(p => {
     const key = `${p.category}-${p.subcategory}-${p.variant}`
     if (!productGroups[key]) {
       productGroups[key] = { ...p, totalQuantity: 0, totalWeight: 0 }
@@ -130,7 +131,7 @@ const Dashboard = ({ products = [], sales = [], setActiveTab }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {products.slice(-6).reverse().map(p => (
+                  {activeProducts.slice(-6).reverse().map(p => (
                     <tr key={p.id}>
                       <td>
                         <div className="fw-700" style={{ color: 'var(--slate-900)', fontSize: '13px' }}>{p.variant}</div>
@@ -147,7 +148,7 @@ const Dashboard = ({ products = [], sales = [], setActiveTab }) => {
                       </td>
                     </tr>
                   ))}
-                  {products.length === 0 && (
+                  {activeProducts.length === 0 && (
                     <tr>
                       <td colSpan="3" style={{ textAlign: 'center', padding: 24, color: 'var(--slate-500)' }}>
                         சரக்கு விவரங்கள் எதுவும் பதிவு செய்யப்படவில்லை
@@ -161,7 +162,7 @@ const Dashboard = ({ products = [], sales = [], setActiveTab }) => {
 
           {/* Mobile Card List */}
           <div className="mobile-card-list">
-            {products.slice(-5).reverse().map(p => (
+            {activeProducts.slice(-5).reverse().map(p => (
               <div key={p.id} className="mobile-item-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <span className="fw-700" style={{ fontSize: '13px', color: 'var(--slate-900)' }}>{p.variant}</span>

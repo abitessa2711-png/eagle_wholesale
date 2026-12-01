@@ -28,15 +28,17 @@ const SoldItems = ({ soldItems = [], onDeleteSale, onPurgeSales }) => {
       meta = {}
     }
 
+    const fallbackItems = billRows.map(r => ({
+      ...r,
+      itemName: r.detail ? `${r.variant} (${r.detail})` : r.variant
+    }))
+
     setPreviewBill({
       billNo: item.billNo || '',
       billId: item.billId || item.billNo || 'ESW',
       customerName: item.customerName || 'வாடிக்கையாளர்',
       mobile: item.mobile || '',
-      items: billRows.map(r => ({
-        ...r,
-        itemName: r.detail ? `${r.variant} (${r.detail})` : r.variant
-      })),
+      items: (Array.isArray(meta.items) && meta.items.length > 0) ? meta.items : fallbackItems,
       kachaItems: meta.kachaItems || [],
       date: item.date || meta.date || Date.now(),
       goldRate: meta.goldRate ?? '',

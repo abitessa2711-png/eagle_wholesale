@@ -47,11 +47,11 @@ export default function App() {
   const withWrite = async (fn) => {
     writesInFlightRef.current += 1
     writeEpochRef.current += 1
-    syncHealth.lastError = null
+    syncHealth.writeError = null
     try {
       const result = await fn()
-      if (syncHealth.lastError) {
-        alert('⚠️ இணைய இணைப்பு / Cloud பிழை: மாற்றம் Cloud-ல் சேமிக்கப்படவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.')
+      if (syncHealth.writeError) {
+        alert(`⚠️ இணைய இணைப்பு / Cloud பிழை: மாற்றம் Cloud-ல் சேமிக்கப்படவில்லை (${syncHealth.writeError}). இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.`)
       }
       return result
     } finally {
@@ -307,62 +307,94 @@ export default function App() {
     const restoreQty = parseInt(sale.quantity || 1)
     const restoreWeight = parseFloat(sale.gWt || sale.weight || sale.nettWt || 0)
 
-    // 2. Synchronously restore stock into products state & localStorage
+    // Pull optional local metadata (productId, detail) if this bill was created on this device
+    let metaItem = null
+    try {
+      if (sale.billId) {
+        const allMeta = JSON.parse(localStorage.getItem('eagle_wholesale_bill_meta_v1') || '{}')
+        const billMeta = allMeta[sale.billId]
+        if (billMeta && Array.isArray(billMeta.items)) {
+          metaItem = billMeta.items.find(i =>
+            normalizeText(i.variant) === normalizeText(sale.variant) &&
+            (!sale.category || normalizeText(i.category) === normalizeText(sale.category))
+          )
+        }
+      }
+    } catch {
+      metaItem = null
+    }
+
+    const effectiveProductId = sale.productId || metaItem?.productId || ''
+    const effectiveDetail = sale.detail || metaItem?.detail || ''
+
+    // 2. Synchronously restore stock into products state & localStorage (skip kacha-only rows)
     let updatedProducts = [...products]
-    let existingIdx = -1
+    if (sale.category !== 'கச்சா') {
+      let existingIdx = -1
 
-    // Match by productId if available
-    if (sale.productId) {
-      existingIdx = updatedProducts.findIndex(p => String(p.id) === String(sale.productId))
-    }
-
-    // Otherwise match by canonical variant & category
-    if (existingIdx === -1) {
-      existingIdx = updatedProducts.findIndex(p => {
-        const normSaleVar = normalizeText(sale.variant)
-        const normPVar    = normalizeText(p.variant)
-        const varMatch    = normPVar === normSaleVar || normPVar.includes(normSaleVar) || normSaleVar.includes(normPVar)
-        const catMatch    = !sale.category || normalizeText(p.category) === normalizeText(sale.category)
-        return varMatch && catMatch
-      })
-    }
-
-    if (existingIdx !== -1) {
-      // Existing product found -> Increment quantity and weight
-      const existing = updatedProducts[existingIdx]
-      const updatedQty = (parseInt(existing.quantity) || 0) + restoreQty
-      const updatedWeight = parseFloat(((parseFloat(existing.weight) || 0) + restoreWeight).toFixed(3))
-
-      const updatedProd = {
-        ...existing,
-        quantity: updatedQty,
-        weight: updatedWeight
+      // Match by productId if available
+      if (effectiveProductId) {
+        existingIdx = updatedProducts.findIndex(p => String(p.id) === String(effectiveProductId))
       }
-      updatedProducts[existingIdx] = updatedProd
 
-      // Background cloud update
-      await updateSupabaseRecord('products', existing.id, { quantity: updatedQty, weight: updatedWeight })
-    } else {
-      // Product not found in active stock -> Re-create it in products
-      const newProd = {
-        id: String(Date.now()),
-        category: sale.category || 'பொது',
-        subcategory: sale.subcategory || '',
-        variant: canonicalVariant(sale.variant),
-        detail: canonicalDetail(sale.detail || ''),
-        quantity: restoreQty,
-        weight: restoreWeight,
-        createdAt: new Date().toISOString()
+      // Match by exact category + subcategory + variant + detail
+      if (existingIdx === -1) {
+        existingIdx = updatedProducts.findIndex(p =>
+          normalizeText(p.variant) === normalizeText(sale.variant) &&
+          (!sale.category || normalizeText(p.category) === normalizeText(sale.category)) &&
+          (!sale.subcategory || normalizeText(p.subcategory) === normalizeText(sale.subcategory)) &&
+          (!effectiveDetail || normalizeText(p.detail) === normalizeText(effectiveDetail))
+        )
       }
-      updatedProducts = [newProd, ...updatedProducts]
 
-      // Background cloud insert
-      await insertSupabaseRecord('products', newProd)
+      // Otherwise match by canonical variant & category
+      if (existingIdx === -1) {
+        existingIdx = updatedProducts.findIndex(p => {
+          const normSaleVar = normalizeText(sale.variant)
+          const normPVar    = normalizeText(p.variant)
+          const varMatch    = normPVar === normSaleVar || normPVar.includes(normSaleVar) || normSaleVar.includes(normPVar)
+          const catMatch    = !sale.category || normalizeText(p.category) === normalizeText(sale.category)
+          return varMatch && catMatch
+        })
+      }
+
+      if (existingIdx !== -1) {
+        // Existing product found -> Increment quantity and weight
+        const existing = updatedProducts[existingIdx]
+        const updatedWeight = parseFloat(((parseFloat(existing.weight) || 0) + restoreWeight).toFixed(3))
+        const updatedQty = existing.category === 'கொடி'
+          ? (updatedWeight > 0.001 ? 1 : 0)
+          : (parseInt(existing.quantity) || 0) + restoreQty
+
+        const updatedProd = {
+          ...existing,
+          quantity: updatedQty,
+          weight: updatedWeight
+        }
+        updatedProducts[existingIdx] = updatedProd
+
+        await updateSupabaseRecord('products', existing.id, { quantity: updatedQty, weight: updatedWeight })
+      } else {
+        // Product was completely sold out / removed -> Re-create it in active stock
+        const newProd = {
+          id: String(effectiveProductId || Date.now()),
+          category: sale.category || 'பொது',
+          subcategory: sale.subcategory || '',
+          variant: canonicalVariant(sale.variant),
+          detail: canonicalDetail(effectiveDetail),
+          quantity: sale.category === 'கொடி' ? (restoreWeight > 0.001 ? 1 : 0) : restoreQty,
+          weight: restoreWeight,
+          createdAt: new Date().toISOString()
+        }
+        updatedProducts = [newProd, ...updatedProducts]
+
+        await insertSupabaseRecord('products', newProd)
+      }
+
+      // Save restored products to state & localStorage
+      setProducts(updatedProducts)
+      localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProducts))
     }
-
-    // Save restored products to state & localStorage
-    setProducts(updatedProducts)
-    localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProducts))
 
     // 3. Remove sale record from soldItems state & localStorage immediately
     const updatedSales = soldItems.filter(s => 
@@ -429,7 +461,7 @@ export default function App() {
     const billId = `ESW-${billNo}`
     const date = new Date().toISOString()
 
-    const updatedProducts = [...products]
+    let updatedProducts = [...products]
     const newSales = []
 
     for (const item of cartItems) {
@@ -439,31 +471,35 @@ export default function App() {
           const prod = updatedProducts[pIdx]
           const soldQty = item.quantity || 1
           const soldWeight = item.gWt || item.totalWeight || 0
-          
+
           const currentTotalWeight = prod.weight || 0
-          const newTotalWeight = Math.max(0, currentTotalWeight - soldWeight)
-          
+          const newTotalWeight = parseFloat(Math.max(0, currentTotalWeight - soldWeight).toFixed(3))
+
           let newQty
           if (prod.category === 'கொடி') {
             newQty = newTotalWeight > 0.001 ? 1 : 0
           } else {
-            newQty = Math.max(0, prod.quantity - soldQty)
-          }
-          
-          updatedProducts[pIdx] = {
-            ...prod,
-            quantity: newQty,
-            weight: newTotalWeight
+            newQty = Math.max(0, (prod.quantity || 0) - soldQty)
           }
 
-          // Update in Supabase
-          await updateSupabaseRecord('products', prod.id, { quantity: newQty, weight: newTotalWeight })
+          // When completely sold out, remove from active stock so 0 pcs / 0.000g never shows
+          if (newTotalWeight <= 0.001 || newQty <= 0) {
+            updatedProducts = updatedProducts.filter(p => String(p.id) !== String(prod.id))
+            await deleteSupabaseRecord('products', prod.id)
+          } else {
+            updatedProducts[pIdx] = {
+              ...prod,
+              quantity: newQty,
+              weight: newTotalWeight
+            }
+            await updateSupabaseRecord('products', prod.id, { quantity: newQty, weight: newTotalWeight })
+          }
         }
       }
 
+      // Exact columns present in the Supabase `sales` table
       const saleRecord = {
         id: String(Date.now() + Math.random()),
-        productId: item.productId || '',
         billNo,
         billId,
         customerName: customerName || 'வாடிக்கையாளர்',
@@ -471,17 +507,8 @@ export default function App() {
         category: item.category || '',
         subcategory: item.subcategory || '',
         variant: item.variant || item.itemName || 'நகை',
-        detail: item.detail || '',
         weight: item.gWt || item.totalWeight || item.nettWt || 0,
         quantity: item.quantity || 1,
-        gWt: item.gWt || 0,
-        cNo: item.cNo || 0,
-        cWt: item.cWt || 0,
-        tcWt: item.tcWt || 0,
-        nettWt: item.nettWt || 0,
-        touch: item.touch || 0,
-        pureWt: item.pureWt || 0,
-        mc: item.mc || 0,
         totalAmount: item.totalAmount || item.mc || 0,
         discountAmount: item.discountAmount || 0,
         total: item.total || item.mc || 0,
@@ -492,6 +519,29 @@ export default function App() {
       await insertSupabaseRecord('sales', saleRecord)
     }
 
+    // If only Kacha was billed with no new items, still log a sales entry so it shows in history
+    if (cartItems.length === 0 && kachaItems.length > 0) {
+      const kachaTotalWt = kachaItems.reduce((s, k) => s + parseFloat(k.gWt || 0), 0)
+      const kachaSaleRecord = {
+        id: String(Date.now() + Math.random()),
+        billNo,
+        billId,
+        customerName: customerName || 'வாடிக்கையாளர்',
+        mobile: mobile || '',
+        category: 'கச்சா',
+        subcategory: 'KACHA',
+        variant: kachaItems.map(k => k.itemName || 'KACHA').join(', '),
+        weight: parseFloat(kachaTotalWt.toFixed(3)),
+        quantity: kachaItems.length,
+        totalAmount: settlement?.netSettlementAmount || 0,
+        discountAmount: 0,
+        total: settlement?.netSettlementAmount || 0,
+        date
+      }
+      newSales.push(kachaSaleRecord)
+      await insertSupabaseRecord('sales', kachaSaleRecord)
+    }
+
     setProducts(updatedProducts)
     localStorage.setItem('eagle_wholesale_production_v2_products', JSON.stringify(updatedProducts))
     
@@ -499,11 +549,11 @@ export default function App() {
     setSoldItems(updatedSales)
     localStorage.setItem('eagle_wholesale_production_v2_sales', JSON.stringify(updatedSales))
 
-    // Store extra bill metadata (kacha, rates, settlement) locally for past bill preview/reprint
+    // Store extra bill metadata (full items, kacha, rates, settlement) locally for bill preview/restore
     try {
       const metaKey = 'eagle_wholesale_bill_meta_v1'
       const existingMeta = JSON.parse(localStorage.getItem(metaKey) || '{}')
-      existingMeta[billId] = { kachaItems, goldRate, silverRate, settlement, date }
+      existingMeta[billId] = { items: cartItems, kachaItems, goldRate, silverRate, settlement, date }
       const keys = Object.keys(existingMeta)
       if (keys.length > 200) {
         keys.slice(0, keys.length - 200).forEach(k => delete existingMeta[k])

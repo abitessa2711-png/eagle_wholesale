@@ -17,9 +17,9 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
   // Calculate live totals in case rates are edited on the preview screen
   const totalSaleGwt   = items.reduce((s, i) => s + parseFloat(i.gWt || i.totalWeight || i.weight || 0), 0)
   const totalSaleTcwt  = items.reduce((s, i) => s + parseFloat(i.tcWt || 0), 0)
-  const totalSaleNett  = items.reduce((s, i) => s + parseFloat(i.nettWt || 0), 0)
+  const totalSaleNett  = items.reduce((s, i) => s + parseFloat(i.nettWt ?? i.weight ?? 0), 0)
   const totalSalePure  = items.reduce((s, i) => s + parseFloat(i.pureWt || 0), 0)
-  const totalSaleMc    = items.reduce((s, i) => s + parseFloat(i.mc || 0), 0)
+  const totalSaleMc    = items.reduce((s, i) => s + parseFloat(i.mc ?? i.total ?? i.totalAmount ?? 0), 0)
 
   const totalKachaGwt  = kachaItems.reduce((s, k) => s + parseFloat(k.gWt || 0), 0)
   const totalKachaTcwt = kachaItems.reduce((s, k) => s + parseFloat(k.tcWt || 0), 0)
@@ -82,10 +82,11 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
       lines.push('', '*[2] விற்பனைப் பொருட்கள்:*')
       items.forEach((i, idx) => {
         const gwt = parseFloat(i.gWt || i.totalWeight || i.weight || 0).toFixed(3)
-        const nett = parseFloat(i.nettWt || 0).toFixed(3)
+        const nett = parseFloat(i.nettWt ?? i.weight ?? 0).toFixed(3)
         const pure = parseFloat(i.pureWt || 0).toFixed(3)
+        const mcVal = i.mc ?? i.total ?? i.totalAmount ?? 0
         lines.push(
-          `${idx + 1}. ${i.itemName || i.variant} (${i.quantity || 1} pc) | G:${gwt}g | Nett:${nett}g | Pure:${pure}g | M.C:₹${i.mc || 0}`
+          `${idx + 1}. ${i.itemName || i.variant} (${i.quantity || 1} pc) | G:${gwt}g | Nett:${nett}g | Pure:${pure}g | M.C:₹${mcVal}`
         )
       })
       lines.push(`மொத்த விற்பனை Pure: *${totalSalePure.toFixed(3)}g* | M.C: *₹${totalSaleMc.toLocaleString('en-IN')}*`)
@@ -474,10 +475,10 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                         <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.cNo || 0}</td>
                         <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.cWt || 0).toFixed(3)}</td>
                         <td style={{ textAlign: 'right', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.tcWt || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.nettWt || 0).toFixed(3)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.nettWt ?? i.weight ?? 0).toFixed(3)}</td>
                         <td style={{ textAlign: 'center', border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.touch || 0).toFixed(2)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{parseFloat(i.pureWt || 0).toFixed(3)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.mc || 0}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 900, border: '1px solid #000000', padding: '5px', color: '#000000' }}>{i.mc ?? i.total ?? i.totalAmount ?? 0}</td>
                       </tr>
                     ))}
                     {/* Sale Subtotal Row */}
