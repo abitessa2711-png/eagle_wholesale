@@ -238,8 +238,8 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               font-weight: 800;
             }
             th {
-              background: #FDE68A !important;
-              color: #0A1E36 !important;
+              background: #D1FAE5 !important;
+              color: #064E3B !important;
               font-weight: 900;
               text-align: center;
               font-size: 13px;
@@ -506,16 +506,16 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
                     <thead>
-                      <tr style={{ background: '#FDE68A' }}>
-                        <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Sl</th>
-                        <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Item</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>G.Wt (g)</th>
-                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>C-No</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>C-Wt (g)</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>TC-Wt (g)</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Nett Wt (g)</th>
-                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>% Touch</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Pure Wt (g)</th>
+                      <tr style={{ background: '#D1FAE5' }}>
+                        <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Sl</th>
+                        <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Item</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>G.Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>C-No</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>C-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>TC-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Nett Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>% Touch</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Pure Wt (g)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -557,18 +557,18 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
                   <thead>
-                    <tr style={{ background: '#FDE68A' }}>
-                      <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Sl</th>
-                      <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Item Name</th>
-                      <th style={{ textAlign: 'center', width: '34px', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Pc</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>G.Wt (g)</th>
-                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>C-No</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>C-Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>TC-Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Nett Wt (g)</th>
-                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>% Touch</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>Pure Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#0A1E36', fontWeight: 900 }}>M.C (₹)</th>
+                    <tr style={{ background: '#D1FAE5' }}>
+                      <th style={{ width: '28px', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Sl</th>
+                      <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Item Name</th>
+                      <th style={{ textAlign: 'center', width: '34px', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Pc</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>G.Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>C-No</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>C-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>TC-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Nett Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>% Touch</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>Pure Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#064E3B', fontWeight: 900 }}>M.C (₹)</th>
                     </tr>
                   </thead>
                   <tbody>
