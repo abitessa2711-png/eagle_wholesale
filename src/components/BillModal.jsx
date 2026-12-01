@@ -230,20 +230,25 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               font-size: 13.5px;
               color: #000000;
               font-weight: 800;
+              background: transparent !important;
             }
             th, td {
               border: 1.5px solid #000000;
               padding: 5px 6px;
               color: #000000;
               font-weight: 800;
+              background: transparent;
             }
-            th {
+            thead tr, th {
               background: #065F46 !important;
+              background-color: #065F46 !important;
               color: #FFFFFF !important;
               font-weight: 900;
               text-align: center;
               font-size: 13px;
               -webkit-text-stroke: 0 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
             }
             .text-left { text-align: left; }
             .text-right { text-align: right; }
@@ -421,6 +426,8 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
           <div
             id="printable-estimate-bill"
             style={{
+              position: 'relative',
+              overflow: 'hidden',
               width: '100%',
               background: '#FFFFFF',
               color: '#000000',
@@ -430,6 +437,48 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               fontWeight: 800
             }}
           >
+            {/* Subtle Blended Eagle Logo Watermark Shade in Bill Background */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+                zIndex: 0
+              }}
+            >
+              <div style={{ position: 'relative', width: '340px', height: '340px', maxWidth: '72%', maxHeight: '72%' }}>
+                <img
+                  src="/logo.jpg"
+                  alt=""
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center 35%',
+                    borderRadius: '50%',
+                    opacity: 0.11,
+                    filter: 'grayscale(100%) contrast(1.15)',
+                    display: 'block'
+                  }}
+                />
+                {/* Soft radial fade so the eagle shade blends seamlessly into the white bill */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: -2,
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(255,255,255,0) 42%, rgba(255,255,255,0.72) 68%, rgba(255,255,255,1) 95%)'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Foreground Bill Content */}
+            <div style={{ position: 'relative', zIndex: 1 }}>
 
             {/* Header: Logo, Distinctly Colored Shop Name & Estimate Title */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, borderBottom: '2.5px solid #000000', paddingBottom: 10, marginBottom: 10 }}>
@@ -478,7 +527,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 gap: 18,
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                background: '#F8FAFC',
+                background: 'rgba(248, 250, 252, 0.78)',
                 border: '2px solid #000000',
                 padding: '6px 10px',
                 marginBottom: 10,
@@ -505,18 +554,18 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                   [1] கச்சா / பழைய நகை வரவு (KACHA Valuation):
                 </div>
                 <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800, background: 'transparent' }}>
                     <thead>
-                      <tr style={{ background: '#065F46' }}>
-                        <th style={{ width: '28px', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Sl</th>
-                        <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Item</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>G.Wt (g)</th>
-                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>C-No</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>C-Wt (g)</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>TC-Wt (g)</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Nett Wt (g)</th>
-                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>% Touch</th>
-                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Pure Wt (g)</th>
+                      <tr style={{ backgroundColor: '#065F46', background: '#065F46' }}>
+                        <th style={{ width: '28px', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Sl</th>
+                        <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Item</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>G.Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>C-No</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>C-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>TC-Wt (g)</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Nett Wt (g)</th>
+                        <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>% Touch</th>
+                        <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Pure Wt (g)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -534,7 +583,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                         </tr>
                       ))}
                       {/* Kacha Subtotal Row */}
-                      <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
+                      <tr style={{ background: 'rgba(241, 245, 249, 0.72)', fontWeight: 900 }}>
                         <td colSpan="2" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>மொத்த கச்சா (Kacha Total):</td>
                         <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalKachaGwt.toFixed(3)}</td>
                         <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
@@ -556,20 +605,20 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 [2] விற்பனைப் பொருட்கள் (Items Purchased):
               </div>
               <div className="bill-table-scroll" style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px', color: '#000000', fontWeight: 800, background: 'transparent' }}>
                   <thead>
-                    <tr style={{ background: '#065F46' }}>
-                      <th style={{ width: '28px', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Sl</th>
-                      <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Item Name</th>
-                      <th style={{ textAlign: 'center', width: '34px', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Pc</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>G.Wt (g)</th>
-                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>C-No</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>C-Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>TC-Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Nett Wt (g)</th>
-                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>% Touch</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>Pure Wt (g)</th>
-                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', color: '#FFFFFF', fontWeight: 900 }}>M.C (₹)</th>
+                    <tr style={{ backgroundColor: '#065F46', background: '#065F46' }}>
+                      <th style={{ width: '28px', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Sl</th>
+                      <th style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Item Name</th>
+                      <th style={{ textAlign: 'center', width: '34px', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Pc</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>G.Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>C-No</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>C-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>TC-Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Nett Wt (g)</th>
+                      <th style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>% Touch</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>Pure Wt (g)</th>
+                      <th style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '6px 5px', backgroundColor: '#065F46', background: '#065F46', color: '#FFFFFF', fontWeight: 900 }}>M.C (₹)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -591,7 +640,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                       </tr>
                     ))}
                     {/* Sale Subtotal Row */}
-                    <tr style={{ background: '#F1F5F9', fontWeight: 900 }}>
+                    <tr style={{ background: 'rgba(241, 245, 249, 0.72)', fontWeight: 900 }}>
                       <td colSpan="3" style={{ textAlign: 'left', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>மொத்த விற்பனை (Sale Total):</td>
                       <td style={{ textAlign: 'right', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>{totalSaleGwt.toFixed(3)}</td>
                       <td style={{ textAlign: 'center', border: '1.5px solid #000000', padding: '5px', color: '#000000', fontWeight: 900 }}>-</td>
@@ -620,7 +669,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               </div>
 
               {/* Exact Eagle Silvers Wholesale Ledger Equation */}
-              <div style={{ fontSize: '13.5px', fontWeight: 900, background: '#F8FAFC', padding: '8px 10px', border: '2px solid #000000', marginBottom: 10, color: '#000000' }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, background: 'rgba(248, 250, 252, 0.78)', padding: '8px 10px', border: '2px solid #000000', marginBottom: 10, color: '#000000' }}>
                 <div>*. {totalInwardPure.toFixed(3)} - {totalSalePure.toFixed(3)} = {netPureBalance >= 0 ? `+${netPureBalance.toFixed(3)}` : netPureBalance.toFixed(3)} (Net Metal Bal)</div>
                 <div>**. {prevCashBal} - {totalSaleMc} = {netCashBalance} (Net MC/Cash Bal)</div>
                 <div>
@@ -646,7 +695,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
                 </div>
 
                 {/* Final Net Amount Highlight Box */}
-                <div style={{ border: '3px solid #000000', padding: '10px 14px', textAlign: 'center', background: '#FFFFFF', color: '#000000' }}>
+                <div style={{ border: '3px solid #000000', padding: '10px 14px', textAlign: 'center', background: 'rgba(255, 255, 255, 0.85)', color: '#000000' }}>
                   <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', color: '#000000' }}>
                     {isCustomerPaying ? 'வாடிக்கையாளர் தரவேண்டியது (Net To Pay)' : 'கடை தரவேண்டியது (Shop Refund)'}
                   </div>
@@ -668,6 +717,7 @@ const BillModal = ({ bill, onClose, isPreviewOnly = false, onConfirmSale = null,
               <div style={{ fontWeight: 900, color: '#6B0F14' }}>For EAGLE SILVERS</div>
             </div>
 
+            </div>
           </div>
         </div>
 
