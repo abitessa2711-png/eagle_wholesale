@@ -247,12 +247,14 @@ export default function App() {
       const updatedQty = (parseInt(existing.quantity) || 0) + qty
       const updatedWeight = (parseFloat(existing.weight) || 0) + totalWeight
 
+      const addedAt = newProduct.customDate || new Date().toISOString()
       const updatedProd = {
         ...existing,
         variant: canonicalVariant(existing.variant),
         detail: canonicalDetail(existing.detail),
         quantity: updatedQty,
-        weight: updatedWeight
+        weight: updatedWeight,
+        createdAt: addedAt
       }
 
       const updated = currentList.map(p => String(p.id) === String(existing.id) ? updatedProd : p)
@@ -262,7 +264,8 @@ export default function App() {
         variant: updatedProd.variant,
         detail: updatedProd.detail,
         quantity: updatedQty,
-        weight: updatedWeight
+        weight: updatedWeight,
+        createdAt: addedAt
       })
     } else {
       // New distinct product entry
